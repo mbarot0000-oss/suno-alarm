@@ -582,7 +582,7 @@ public class AlarmActivity extends AppCompatActivity implements TextToSpeech.OnI
 }
 `);
 
-// 3. Patch AndroidManifest.xml with Full-Screen Alarm Permissions & Components
+// 3. Patch AndroidManifest.xml with Full-Screen Alarm + Mic Audio Permissions
 const manifestPath = path.join('android', 'app', 'src', 'main', 'AndroidManifest.xml');
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 
@@ -594,6 +594,7 @@ const permissions = `
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 `;
 
