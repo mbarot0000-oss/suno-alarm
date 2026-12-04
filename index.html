@@ -516,6 +516,38 @@
       color: var(--text-muted);
     }
 
+    /* ABOUT / NB PROJECT BADGE */
+    .about-plate {
+      margin-top: 10px;
+      padding: 13px 15px;
+      border-radius: 14px;
+      background: var(--recess-bg);
+      box-shadow: var(--recess-shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .about-brand {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--lcd-text);
+      text-shadow: var(--lcd-glow);
+    }
+
+    .about-meta {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--lcd-text);
+      opacity: 0.72;
+      margin-top: 3px;
+    }
+
     .alarm-header {
       display: flex;
       align-items: flex-start;
@@ -1105,17 +1137,6 @@
         <div id="customAudioList" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
 
-      <!-- LOCK SCREEN & NOTIFICATION CONTROL -->
-      <div class="alarm-module">
-        <div class="section-bar" style="padding:0;margin-bottom:8px;">
-          <span class="section-label">Lock-Screen Controls</span>
-          <button class="btn3d btn3d-sm" id="btnEnableNotif">ALLOW ALERTS</button>
-        </div>
-        <div id="notifStatusTxt" style="font-size:0.76rem;color:var(--text-sub);line-height:1.45;">
-          Alarm bajne par Lock Screen Media Card show hoga — wahan Pause dabakar bina app khole alarm band kar sakte hain.
-        </div>
-      </div>
-
       <!-- MIXER & VOICE CONTROLS -->
       <div class="alarm-module">
         <div class="section-label" style="margin-bottom:12px;">Audio & Tactile Settings</div>
@@ -1178,6 +1199,18 @@
             <span class="finish-chip" style="background:linear-gradient(135deg,#F5F3EE,#E89611);"></span>
             Ceramic
           </button>
+        </div>
+      </div>
+
+      <!-- ABOUT · NB PROJECT -->
+      <div class="alarm-module">
+        <div class="section-label">About</div>
+        <div class="about-plate">
+          <div>
+            <div class="about-brand">NB PROJECT</div>
+            <div class="about-meta">SUNO · ALARM · OFFLINE EDITION</div>
+          </div>
+          <span class="led on" aria-hidden="true"></span>
         </div>
       </div>
     </section>
@@ -1382,27 +1415,9 @@
         if (!('Notification' in window)) return;
         try {
           if (Notification.permission === 'default') {
-            Notification.requestPermission().then(updateNotifLabel).catch(() => {});
+            Notification.requestPermission().catch(() => {});
           }
         } catch (e) {}
-      }
-
-      function updateNotifLabel() {
-        const el = document.getElementById('notifStatusTxt');
-        const btn = document.getElementById('btnEnableNotif');
-        if (!el || !btn) return;
-        if (!('Notification' in window)) {
-          btn.textContent = 'LOCK CARD ON';
-          el.textContent = 'Lock-Screen Media Card active hai: alarm bajne par lock screen par Pause dabakar seedha band kar sakte hain.';
-          return;
-        }
-        if (Notification.permission === 'granted') {
-          btn.textContent = 'ALERTS ON';
-          el.textContent = 'Notifications + Lock-Screen Media Card dono ready hain. Lock screen par Pause = Stop, Next = Snooze 5m.';
-        } else {
-          btn.textContent = 'ALLOW ALERTS';
-          el.textContent = 'Allow Alerts dabayein taaki lock screen par Alarm Notification + Media Pause button dono dikhein.';
-        }
       }
 
       function showForAlarm(alarm, onStop, onSnooze) {
@@ -1476,7 +1491,7 @@
         }
       }
 
-      return { unlock, requestPermission, updateNotifLabel, showForAlarm, keepAlive, clear };
+      return { unlock, requestPermission, showForAlarm, keepAlive, clear };
     })();
 
     /* ============================================================
@@ -2593,11 +2608,6 @@
       }
     };
 
-    document.getElementById('btnEnableNotif').onclick = () => {
-      LockScreenBridge.requestPermission();
-      toast('Alert permission checked');
-    };
-
     document.getElementById('btnStopAudio').onclick = () => { AlarmAudio.stop(); VoiceEngine.stop(); };
     document.getElementById('btnNewAlarm').onclick = () => openAlarmEditor();
     document.getElementById('btnNewRoutine').onclick = () => openRoutineEditor();
@@ -2715,7 +2725,6 @@
     async function init() {
       buildDialTicks();
       applyFinish(state.theme);
-      LockScreenBridge.updateNotifLabel();
 
       let alarms = await DB.getAll('alarms');
       if (!alarms.length) {
