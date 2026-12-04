@@ -519,7 +519,7 @@
     /* ABOUT / NB PROJECT BADGE */
     .about-plate {
       margin-top: 10px;
-      padding: 13px 15px;
+      padding: 14px 15px;
       border-radius: 14px;
       background: var(--recess-bg);
       box-shadow: var(--recess-shadow);
@@ -540,12 +540,25 @@
 
     .about-meta {
       font-family: var(--font-mono);
-      font-size: 0.65rem;
+      font-size: 0.64rem;
       font-weight: 700;
       letter-spacing: 0.08em;
       color: var(--lcd-text);
       opacity: 0.72;
       margin-top: 3px;
+    }
+
+    .about-mail {
+      display: inline-block;
+      margin-top: 7px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--lcd-text);
+      opacity: 0.92;
+      text-decoration: none;
+      word-break: break-all;
     }
 
     .alarm-header {
@@ -1132,7 +1145,7 @@
           </label>
         </div>
         <div style="font-size:0.78rem;color:var(--text-sub);margin-bottom:10px;">
-          Apne phone se koi bhi asli song ya alarm MP3 add karein — offline save ho jayega aur kisi bhi alarm par bajega.
+          Import songs or custom ringtones from your device for offline alarm playback.
         </div>
         <div id="customAudioList" style="display:flex;flex-direction:column;gap:8px;"></div>
       </div>
@@ -1149,10 +1162,10 @@
           <input type="range" id="volSlider" min="15" max="100" value="75" />
         </div>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
           <div>
             <div style="font-size:0.84rem;font-weight:700;">Smart Audio Ducking</div>
-            <div style="font-size:0.74rem;color:var(--text-sub);">Voice bolte waqt alarm music soft ho jayega</div>
+            <div style="font-size:0.74rem;color:var(--text-sub);">Lowers alarm tone volume during voice announcements</div>
           </div>
           <label class="hw-switch">
             <input type="checkbox" id="duckSwitch" checked />
@@ -1160,10 +1173,10 @@
           </label>
         </div>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
           <div>
             <div style="font-size:0.84rem;font-weight:700;">3D Key Mechanical Click</div>
-            <div style="font-size:0.74rem;color:var(--text-sub);">Button press par subtle hardware click sound</div>
+            <div style="font-size:0.74rem;color:var(--text-sub);">Subtle tactile click feedback on button press</div>
           </div>
           <label class="hw-switch">
             <input type="checkbox" id="clickSwitch" checked />
@@ -1206,9 +1219,10 @@
       <div class="alarm-module">
         <div class="section-label">About</div>
         <div class="about-plate">
-          <div>
+          <div style="min-width:0;">
             <div class="about-brand">NB PROJECT</div>
             <div class="about-meta">SUNO · ALARM · OFFLINE EDITION</div>
+            <a class="about-mail" href="mailto:nbprojects98@gmail.com">nbprojects98@gmail.com</a>
           </div>
           <span class="led on" aria-hidden="true"></span>
         </div>
@@ -1284,7 +1298,7 @@
 
       <div class="field">
         <label class="field-lbl">Voice Announcement Message</label>
-        <textarea class="hw-textarea" id="fMessage" placeholder="Alarm bajne par kya bolna hai..."></textarea>
+        <textarea class="hw-textarea" id="fMessage" placeholder="Enter the message to announce when alarm rings..."></textarea>
       </div>
 
       <div class="field">
@@ -1876,8 +1890,8 @@
         const el = document.getElementById('voiceInfo');
         if (el) {
           el.textContent = voices.length
-            ? `${voices.length} voices ready (${localCount} local offline). Auto-selecting female Hindi / Gujarati / English.`
-            : 'Device TTS active. Android Settings → Google Text-to-Speech mein Hindi/Gujarati pack offline download rakhein.';
+            ? `${voices.length} voices ready (${localCount} local offline). Auto-selecting Hindi, Gujarati & English.`
+            : 'Offline voice engine ready. Install Hindi or Gujarati packs in system TTS settings if needed.';
         }
       }
 
@@ -2472,7 +2486,10 @@
       LockScreenBridge.requestPermission();
       const title = document.getElementById('fTitle').value.trim() || 'Voice Alarm';
       const lang = document.getElementById('fLang').value;
-      const message = document.getElementById('fMessage').value.trim() || `${title} ka samay ho gaya hai.`;
+      const defaultMsg = lang === 'en-IN'
+        ? `It is time for ${title}.`
+        : `${title} ka samay ho gaya hai.`;
+      const message = document.getElementById('fMessage').value.trim() || defaultMsg;
       const sound = document.getElementById('fSound').value || 'marimba';
 
       if (state.editMode === 'routine') {
