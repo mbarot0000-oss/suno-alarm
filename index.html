@@ -2037,39 +2037,6 @@
       wakeLock: null
     };
 
-    const SEED_ALARMS = [
-      {
-        id: 'alm_wake',
-        hour24: 6, minute: 30,
-        days: [1,2,3,4,5,6],
-        title: 'Morning Wake-Up',
-        lang: 'hi-IN',
-        message: 'Suprabhat! Subah ke saadhe chhe baj gaye hain. Ab uth jaiye aur din ki shuruat karein.',
-        sound: 'marimba',
-        enabled: true
-      },
-      {
-        id: 'alm_med',
-        hour24: 13, minute: 30,
-        days: [0,1,2,3,4,5,6],
-        title: 'Lunch & Medicine',
-        lang: 'gu-IN',
-        message: 'બપોરના દોઢ વાગ્યા છે. જમવાનો અને દવા લેવાનો સમય થઈ ગયો છે.',
-        sound: 'reflection',
-        enabled: true
-      },
-      {
-        id: 'alm_night',
-        hour24: 22, minute: 30,
-        days: [0,1,2,3,4,5,6],
-        title: 'Bedtime Reminder',
-        lang: 'en-IN',
-        message: 'It is 10:30 PM. Time to rest and prepare for a peaceful sleep.',
-        sound: 'piano',
-        enabled: false
-      }
-    ];
-
     const SEED_ROUTINES = [
       { id: 'rt_1', title: 'Morning Water', lang: 'hi-IN', sound: 'kalimba', message: 'Uthne ke baad ek glass gunguna paani zaroor peejie.' },
       { id: 'rt_2', title: 'Evening Walk', lang: 'en-IN', sound: 'guitar', message: 'Time for your 20 minute refreshing evening walk.' },
@@ -2259,6 +2226,14 @@
 
     function renderRoutines() {
       const wrap = document.getElementById('routineList');
+      if (!state.routines.length) {
+        wrap.innerHTML = `
+          <div class="alarm-module empty-state">
+            <div class="empty-title">No Presets Yet</div>
+            <div class="empty-sub">TAP + NEW PRESET TO ADD</div>
+          </div>`;
+        return;
+      }
       wrap.innerHTML = state.routines.map(r => `
         <div class="alarm-module">
           <div class="alarm-title" style="margin-top:0;">${esc(r.title)}</div>
@@ -2743,17 +2718,13 @@
       buildDialTicks();
       applyFinish(state.theme);
 
-      let alarms = await DB.getAll('alarms');
-      if (!alarms.length) {
-        for (const a of SEED_ALARMS) await DB.put('alarms', a);
-        alarms = [...SEED_ALARMS];
-      }
-      state.alarms = alarms;
+      state.alarms = await DB.getAll('alarms');
 
       let routines = await DB.getAll('routines');
-      if (!routines.length) {
+      if (!routines.length && !localStorage.getItem('suno_routines_seeded')) {
         for (const r of SEED_ROUTINES) await DB.put('routines', r);
         routines = [...SEED_ROUTINES];
+        localStorage.setItem('suno_routines_seeded', '1');
       }
       state.routines = routines;
 
