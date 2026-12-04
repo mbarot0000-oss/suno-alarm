@@ -1,0 +1,2748 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="titanium">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#121417" />
+  <title>SunoAlarm — Precision Voice Alarm Clock</title>
+  <style>
+    :root {
+      --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+      --r-chassis: 28px;
+      --r-card: 20px;
+      --r-btn: 14px;
+    }
+
+    /* FINISH 1: MATTE TITANIUM */
+    [data-theme="titanium"] {
+      --page-bg: #0D0F12;
+      --chassis-bg: linear-gradient(160deg, #252930 0%, #171A1F 55%, #111317 100%);
+      --panel-bg: linear-gradient(180deg, #1E2228 0%, #16191E 100%);
+      --recess-bg: #0B0D10;
+      --recess-shadow: inset 0 4px 12px rgba(0,0,0,0.85), inset 0 1px 2px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.07);
+      --chassis-border: rgba(255,255,255,0.09);
+      --text-main: #F2F4F7;
+      --text-sub: #8E95A2;
+      --text-muted: #5C6370;
+      --lcd-text: #FFB84D;
+      --lcd-glow: 0 0 18px rgba(255, 184, 77, 0.35);
+      --accent: #FF6B2B;
+      --accent-top: #FF834D;
+      --accent-bottom: #C24410;
+      --accent-text: #FFFFFF;
+      --btn-top: #323741;
+      --btn-mid: #252A32;
+      --btn-bottom: #12151A;
+      --btn-border: rgba(255,255,255,0.11);
+      --btn-highlight: rgba(255,255,255,0.16);
+      --led-on: #2EE59D;
+      --led-off: #343942;
+      --danger-top: #E04F5F;
+      --danger-mid: #B93242;
+      --danger-bottom: #7A1B27;
+      --dial-face: radial-gradient(circle at 50% 40%, #1A1E24 0%, #0D0F13 85%);
+      --dial-ring: linear-gradient(145deg, #3D434E, #16191E);
+      --tick-color: rgba(255,255,255,0.35);
+      --tick-major: #F2F4F7;
+    }
+
+    /* FINISH 2: HERITAGE BRASS */
+    [data-theme="brass"] {
+      --page-bg: #0E0B09;
+      --chassis-bg: linear-gradient(160deg, #2B231D 0%, #1C1612 58%, #130F0C 100%);
+      --panel-bg: linear-gradient(180deg, #251E19 0%, #191410 100%);
+      --recess-bg: #0C0907;
+      --recess-shadow: inset 0 4px 12px rgba(0,0,0,0.88), 0 1px 0 rgba(226,188,118,0.12);
+      --chassis-border: rgba(226, 188, 118, 0.16);
+      --text-main: #F7EFE2;
+      --text-sub: #A89984;
+      --text-muted: #706252;
+      --lcd-text: #F0CA7E;
+      --lcd-glow: 0 0 18px rgba(240, 202, 126, 0.35);
+      --accent: #D9A74A;
+      --accent-top: #EAC06B;
+      --accent-bottom: #946B22;
+      --accent-text: #1A1308;
+      --btn-top: #382E26;
+      --btn-mid: #28211B;
+      --btn-bottom: #14100D;
+      --btn-border: rgba(226,188,118,0.16);
+      --btn-highlight: rgba(255,235,195,0.18);
+      --led-on: #E8C068;
+      --led-off: #3A3129;
+      --danger-top: #D9534F;
+      --danger-mid: #A93430;
+      --danger-bottom: #6D1D1B;
+      --dial-face: radial-gradient(circle at 50% 40%, #201A15 0%, #0E0B09 88%);
+      --dial-ring: linear-gradient(145deg, #B58D46, #4A3717);
+      --tick-color: rgba(240,202,126,0.34);
+      --tick-major: #F0CA7E;
+    }
+
+    /* FINISH 3: BRAUN CERAMIC */
+    [data-theme="ceramic"] {
+      --page-bg: #DAD6CE;
+      --chassis-bg: linear-gradient(160deg, #F5F3EE 0%, #E7E3DA 60%, #DCD7CC 100%);
+      --panel-bg: linear-gradient(180deg, #F8F6F2 0%, #EAE6DE 100%);
+      --recess-bg: #1B1E1B;
+      --recess-shadow: inset 0 4px 10px rgba(0,0,0,0.75), 0 1px 0 rgba(255,255,255,0.95);
+      --chassis-border: rgba(0,0,0,0.1);
+      --text-main: #1C1B19;
+      --text-sub: #5E5B54;
+      --text-muted: #8C887F;
+      --lcd-text: #C7E8A8;
+      --lcd-glow: 0 0 10px rgba(199, 232, 168, 0.25);
+      --accent: #E89611;
+      --accent-top: #F7AD2B;
+      --accent-bottom: #A86804;
+      --accent-text: #1B1406;
+      --btn-top: #FFFFFF;
+      --btn-mid: #ECE9E2;
+      --btn-bottom: #C2BDB2;
+      --btn-border: rgba(0,0,0,0.12);
+      --btn-highlight: rgba(255,255,255,0.95);
+      --led-on: #1FA85B;
+      --led-off: #C5C0B5;
+      --danger-top: #E3564D;
+      --danger-mid: #C73930;
+      --danger-bottom: #8C211A;
+      --dial-face: radial-gradient(circle at 50% 35%, #FFFFFF 0%, #ECE8DF 90%);
+      --dial-ring: linear-gradient(145deg, #FFFFFF, #BDB7AA);
+      --tick-color: rgba(28,27,25,0.32);
+      --tick-major: #1C1B19;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      min-height: 100%;
+      font-family: var(--font-ui);
+      background: var(--page-bg);
+      color: var(--text-main);
+      overflow-x: hidden;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .device-frame {
+      max-width: 460px;
+      margin: 0 auto;
+      min-height: 100vh;
+      padding: 12px 14px 104px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* REALISTIC 3D HARDWARE BUTTON SYSTEM */
+    .btn3d {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border: 1px solid var(--btn-border);
+      border-radius: var(--r-btn);
+      padding: 11px 16px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: var(--text-main);
+      background: linear-gradient(180deg, var(--btn-top) 0%, var(--btn-mid) 100%);
+      box-shadow:
+        0 4px 0 var(--btn-bottom),
+        0 7px 14px rgba(0, 0, 0, 0.34),
+        inset 0 1px 1px var(--btn-highlight);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    }
+
+    .btn3d:hover { filter: brightness(1.05); }
+
+    .btn3d:active, .btn3d.pressed {
+      transform: translateY(3px);
+      box-shadow:
+        0 1px 0 var(--btn-bottom),
+        0 2px 5px rgba(0, 0, 0, 0.3),
+        inset 0 2px 4px rgba(0, 0, 0, 0.28);
+    }
+
+    .btn3d-accent {
+      color: var(--accent-text);
+      border-color: rgba(255,255,255,0.22);
+      background: linear-gradient(180deg, var(--accent-top) 0%, var(--accent) 100%);
+      box-shadow:
+        0 4px 0 var(--accent-bottom),
+        0 8px 18px rgba(0, 0, 0, 0.35),
+        inset 0 1px 1px rgba(255, 255, 255, 0.45);
+    }
+    .btn3d-accent:active {
+      transform: translateY(3px);
+      box-shadow:
+        0 1px 0 var(--accent-bottom),
+        0 2px 6px rgba(0, 0, 0, 0.32),
+        inset 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .btn3d-danger {
+      color: #FFFFFF;
+      border-color: rgba(255,255,255,0.16);
+      background: linear-gradient(180deg, var(--danger-top) 0%, var(--danger-mid) 100%);
+      box-shadow:
+        0 4px 0 var(--danger-bottom),
+        0 7px 14px rgba(0, 0, 0, 0.32),
+        inset 0 1px 1px rgba(255, 255, 255, 0.32);
+    }
+    .btn3d-danger:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--danger-bottom), 0 2px 5px rgba(0,0,0,0.3);
+    }
+
+    .btn3d-sm {
+      padding: 8px 12px;
+      font-size: 0.77rem;
+      border-radius: 11px;
+      box-shadow:
+        0 3px 0 var(--btn-bottom),
+        0 5px 10px rgba(0,0,0,0.28),
+        inset 0 1px 1px var(--btn-highlight);
+    }
+    .btn3d-sm:active { transform: translateY(2px); }
+
+    .btn3d-icon {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 12px;
+    }
+
+    .led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--led-off);
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.6);
+      display: inline-block;
+      transition: all 0.25s ease;
+    }
+    .led.on {
+      background: var(--led-on);
+      box-shadow: 0 0 8px var(--led-on), inset 0 1px 1px rgba(255,255,255,0.7);
+    }
+
+    /* TOP HARDWARE BAR & REFINED BRAND LOGO */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px;
+    }
+
+    .brand-plate {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand-name {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+
+    .brand-suno {
+      font-size: 1.24rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+    }
+
+    .brand-sep {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      flex-shrink: 0;
+    }
+
+    .brand-alarm {
+      font-size: 1.08rem;
+      font-weight: 500;
+      letter-spacing: 0.19em;
+      color: var(--text-sub);
+    }
+
+    .model-tag {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .top-keys {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* MAIN PHYSICAL ALARM CLOCK CHASSIS */
+    .clock-chassis {
+      background: var(--chassis-bg);
+      border: 1px solid var(--chassis-border);
+      border-radius: var(--r-chassis);
+      padding: 18px 16px 16px;
+      box-shadow:
+        0 18px 38px rgba(0, 0, 0, 0.42),
+        inset 0 1px 1px rgba(255, 255, 255, 0.14),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.25);
+      position: relative;
+    }
+
+    .rivet {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.35), rgba(0,0,0,0.65));
+      opacity: 0.55;
+    }
+    .rivet.tl { top: 12px; left: 12px; }
+    .rivet.tr { top: 12px; right: 12px; }
+    .rivet.bl { bottom: 12px; left: 12px; }
+    .rivet.br { bottom: 12px; right: 12px; }
+
+    .clock-face-layout {
+      display: grid;
+      grid-template-columns: 124px 1fr;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .analog-bezel {
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      padding: 6px;
+      background: var(--dial-ring);
+      box-shadow:
+        0 8px 18px rgba(0, 0, 0, 0.45),
+        inset 0 1px 2px rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .analog-dial {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: var(--dial-face);
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.65);
+      position: relative;
+    }
+
+    .dial-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .lcd-window {
+      background: var(--recess-bg);
+      border-radius: 16px;
+      padding: 13px 13px;
+      box-shadow: var(--recess-shadow);
+      border: 1px solid rgba(255,255,255,0.05);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .lcd-top-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      color: var(--lcd-text);
+      opacity: 0.72;
+      margin-bottom: 4px;
+    }
+
+    .lcd-digits-row {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+
+    .lcd-time {
+      font-family: var(--font-mono);
+      font-size: 2.3rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: var(--lcd-text);
+      text-shadow: var(--lcd-glow);
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lcd-ampm {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--lcd-text);
+      opacity: 0.85;
+    }
+
+    .lcd-next {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      color: var(--lcd-text);
+      opacity: 0.88;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chassis-footer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--chassis-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .speaker-grille {
+      display: grid;
+      grid-template-columns: repeat(8, 4px);
+      gap: 4px;
+      opacity: 0.45;
+    }
+    .speaker-grille span {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      box-shadow: inset 0 1px 1px rgba(0,0,0,0.8);
+    }
+
+    /* VIEWS & HARDWARE PANELS */
+    .view { display: none; }
+    .view.active { display: flex; flex-direction: column; gap: 12px; }
+
+    .section-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 2px 0;
+    }
+
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-sub);
+    }
+
+    .alarm-module {
+      background: var(--panel-bg);
+      border: 1px solid var(--chassis-border);
+      border-radius: var(--r-card);
+      padding: 15px;
+      box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.28),
+        inset 0 1px 1px rgba(255, 255, 255, 0.1);
+      transition: opacity 0.25s ease;
+    }
+
+    .alarm-module.off { opacity: 0.6; }
+
+    /* CLEAN MINIMAL EMPTY ALARM CARD */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 26px 18px;
+      gap: 7px;
+    }
+
+    .empty-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      background: var(--recess-bg);
+      box-shadow: var(--recess-shadow);
+      color: var(--lcd-text);
+      display: grid;
+      place-items: center;
+      margin-bottom: 4px;
+    }
+
+    .empty-icon svg {
+      width: 20px;
+      height: 20px;
+      opacity: 0.9;
+    }
+
+    .empty-title {
+      font-size: 0.96rem;
+      font-weight: 750;
+      letter-spacing: 0.01em;
+      color: var(--text-main);
+    }
+
+    .empty-sub {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+
+    .alarm-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .alarm-readout {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      background: var(--recess-bg);
+      padding: 6px 11px;
+      border-radius: 10px;
+      box-shadow: var(--recess-shadow);
+    }
+
+    .alarm-readout strong {
+      font-family: var(--font-mono);
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: var(--lcd-text);
+      text-shadow: var(--lcd-glow);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .alarm-readout span {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--lcd-text);
+      opacity: 0.78;
+    }
+
+    .alarm-title {
+      font-size: 0.98rem;
+      font-weight: 750;
+      margin-top: 9px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .alarm-script {
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      margin-top: 4px;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 11px;
+    }
+
+    .hw-tag {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid var(--chassis-border);
+      color: var(--text-sub);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    [data-theme="ceramic"] .hw-tag {
+      background: rgba(0,0,0,0.06);
+    }
+
+    .alarm-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 13px;
+      padding-top: 12px;
+      border-top: 1px solid var(--chassis-border);
+      gap: 8px;
+    }
+
+    /* 3D PHYSICAL ROCKER SWITCH */
+    .hw-switch {
+      position: relative;
+      width: 58px;
+      height: 32px;
+      flex-shrink: 0;
+    }
+    .hw-switch input { opacity: 0; width: 0; height: 0; }
+
+    .hw-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 10px;
+      background: var(--recess-bg);
+      box-shadow: var(--recess-shadow);
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .hw-knob {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: linear-gradient(180deg, var(--btn-top), var(--btn-mid));
+      border: 1px solid var(--btn-border);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.5), inset 0 1px 1px var(--btn-highlight);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+      display: grid;
+      place-items: center;
+    }
+
+    .hw-knob::after {
+      content: "";
+      width: 8px;
+      height: 2px;
+      background: var(--text-muted);
+      box-shadow: 0 -4px 0 var(--text-muted), 0 4px 0 var(--text-muted);
+      border-radius: 1px;
+    }
+
+    .hw-switch input:checked + .hw-track .hw-knob {
+      transform: translateX(26px);
+      background: linear-gradient(180deg, var(--accent-top), var(--accent));
+    }
+    .hw-switch input:checked + .hw-track .hw-knob::after {
+      background: rgba(255,255,255,0.75);
+      box-shadow: 0 -4px 0 rgba(255,255,255,0.75), 0 4px 0 rgba(255,255,255,0.75);
+    }
+
+    /* SOUND STUDIO PADS */
+    .pad-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .sound-pad {
+      position: relative;
+      text-align: left;
+      padding: 13px 12px;
+      border-radius: 15px;
+      border: 1px solid var(--btn-border);
+      background: linear-gradient(180deg, var(--btn-top) 0%, var(--btn-mid) 100%);
+      color: var(--text-main);
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow:
+        0 4px 0 var(--btn-bottom),
+        0 8px 16px rgba(0,0,0,0.3),
+        inset 0 1px 1px var(--btn-highlight);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.2s ease;
+    }
+
+    .sound-pad:active, .sound-pad.playing {
+      transform: translateY(3px);
+      box-shadow:
+        0 1px 0 var(--btn-bottom),
+        0 2px 6px rgba(0,0,0,0.3),
+        inset 0 2px 5px rgba(0,0,0,0.35);
+    }
+
+    .sound-pad.playing {
+      border-color: var(--accent);
+    }
+
+    .pad-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .pad-name {
+      font-size: 0.84rem;
+      font-weight: 750;
+      line-height: 1.25;
+    }
+
+    .pad-type {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-sub);
+      margin-top: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .finish-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+    }
+
+    .finish-btn {
+      padding: 11px 6px;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.72rem;
+    }
+    .finish-btn.active { border-color: var(--accent); }
+
+    .finish-chip {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.28);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.4);
+    }
+
+    /* BOTTOM 3D DECK NAVIGATION */
+    .bottom-deck {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 28px);
+      max-width: 432px;
+      background: var(--chassis-bg);
+      border: 1px solid var(--chassis-border);
+      border-radius: 20px;
+      padding: 8px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      box-shadow:
+        0 18px 40px rgba(0,0,0,0.52),
+        inset 0 1px 1px rgba(255,255,255,0.14);
+      z-index: 50;
+    }
+
+    .deck-key {
+      padding: 9px 6px;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.7rem;
+      font-weight: 750;
+      border-radius: 13px;
+      color: var(--text-sub);
+    }
+
+    .deck-key.active {
+      color: var(--text-main);
+      transform: translateY(2px);
+      border-color: var(--accent);
+      box-shadow:
+        0 1px 0 var(--btn-bottom),
+        inset 0 2px 6px rgba(0,0,0,0.35);
+    }
+
+    .deck-key .led { width: 14px; height: 3px; border-radius: 2px; }
+
+    /* EDITOR MODAL SHEET */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.74);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 12px;
+      z-index: 80;
+    }
+    .modal-bg.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 450px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--chassis-bg);
+      border: 1px solid var(--chassis-border);
+      border-radius: 24px;
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65), inset 0 1px 1px rgba(255,255,255,0.14);
+    }
+
+    .field { margin-bottom: 14px; }
+    .field-lbl {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+
+    .hw-input, .hw-select, .hw-textarea {
+      width: 100%;
+      background: var(--recess-bg);
+      border: 1px solid var(--chassis-border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      color: #F4F5F7;
+      font-family: inherit;
+      font-size: 0.9rem;
+      box-shadow: var(--recess-shadow);
+      outline: none;
+    }
+    .hw-input:focus, .hw-select:focus, .hw-textarea:focus { border-color: var(--accent); }
+    .hw-textarea { min-height: 74px; resize: vertical; }
+
+    .time-module {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: var(--recess-bg);
+      border-radius: 16px;
+      padding: 14px 12px;
+      box-shadow: var(--recess-shadow);
+    }
+
+    .step-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .step-digits {
+      font-family: var(--font-mono);
+      font-size: 2.35rem;
+      font-weight: 800;
+      color: var(--lcd-text);
+      text-shadow: var(--lcd-glow);
+      min-width: 60px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .day-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .day-key {
+      padding: 9px 0;
+      font-size: 0.75rem;
+      border-radius: 10px;
+    }
+    .day-key.active {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* RINGING FULL-SCREEN OVERLAY */
+    .ring-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 30%, #261B14 0%, #090A0D 75%);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 52px 22px 40px;
+      text-align: center;
+      color: #F8F9FA;
+    }
+    .ring-screen.active { display: flex; }
+
+    .ring-bell-unit {
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #2D3139, #14171C);
+      border: 2px solid var(--accent);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 50px rgba(255, 107, 43, 0.35), inset 0 2px 4px rgba(255,255,255,0.2);
+      animation: alarmShake 0.65s infinite ease-in-out;
+    }
+
+    @keyframes alarmShake {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      20% { transform: rotate(-9deg) scale(1.04); }
+      40% { transform: rotate(9deg) scale(1.04); }
+      60% { transform: rotate(-6deg) scale(1.02); }
+      80% { transform: rotate(6deg) scale(1.02); }
+    }
+
+    .ring-lcd {
+      font-family: var(--font-mono);
+      font-size: 3.6rem;
+      font-weight: 800;
+      color: #FFB84D;
+      text-shadow: 0 0 24px rgba(255, 184, 77, 0.45);
+      line-height: 1;
+    }
+
+    .ring-msg-box {
+      max-width: 340px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 0.98rem;
+      line-height: 1.45;
+    }
+
+    /* NIGHTSTAND BEDSIDE MODE */
+    .bedside-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background: #000000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px;
+    }
+    .bedside-screen.active { display: flex; }
+
+    .bedside-digits {
+      font-family: var(--font-mono);
+      font-size: clamp(3.8rem, 17vw, 6.4rem);
+      font-weight: 800;
+      color: var(--lcd-text);
+      text-shadow: var(--lcd-glow);
+      font-variant-numeric: tabular-nums;
+      transition: opacity 0.25s ease;
+    }
+
+    .toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: #14171D;
+      color: #F4F6F8;
+      border: 1px solid var(--accent);
+      padding: 9px 16px;
+      border-radius: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 700;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 120;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    svg { width: 17px; height: 17px; stroke-width: 2.1; flex-shrink: 0; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="device-frame">
+    <!-- TOP HARDWARE STRIP -->
+    <header class="top-bar">
+      <div class="brand-plate">
+        <div class="brand-name">
+          <span class="brand-suno">SUNO</span>
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-alarm">ALARM</span>
+        </div>
+        <div class="model-tag">
+          <span class="led on" id="netLed"></span>
+          <span id="statusTag">OFFLINE READY · TITANIUM</span>
+        </div>
+      </div>
+
+      <div class="top-keys">
+        <button class="btn3d btn3d-icon" id="btnFinish" title="Change Finish" aria-label="Change Finish">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle><path d="M12 3v18"></path><path d="M12 8h7"></path><path d="M12 16h7"></path>
+          </svg>
+        </button>
+        <button class="btn3d btn3d-icon" id="btnQuickBell" title="Test Alarm Sound" aria-label="Test Alarm Sound">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+          </svg>
+        </button>
+        <button class="btn3d btn3d-icon" id="btnBedside" title="Nightstand Mode" aria-label="Nightstand Mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- TAB 1: ALARM CLOCK HOME -->
+    <section class="view active" id="view-alarms">
+      <div class="clock-chassis">
+        <span class="rivet tl"></span><span class="rivet tr"></span>
+        <span class="rivet bl"></span><span class="rivet br"></span>
+
+        <div class="clock-face-layout">
+          <div class="analog-bezel">
+            <div class="analog-dial">
+              <svg class="dial-svg" viewBox="0 0 120 120" id="analogSvg">
+                <g id="dialTicks"></g>
+                <line id="handHr" x1="60" y1="60" x2="60" y2="30" stroke="var(--tick-major)" stroke-width="4" stroke-linecap="round" />
+                <line id="handMin" x1="60" y1="60" x2="60" y2="19" stroke="var(--tick-major)" stroke-width="2.6" stroke-linecap="round" />
+                <line id="handSec" x1="60" y1="68" x2="60" y2="16" stroke="var(--accent)" stroke-width="1.5" stroke-linecap="round" />
+                <circle cx="60" cy="60" r="4.2" fill="var(--accent)" />
+                <circle cx="60" cy="60" r="1.6" fill="#111" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="lcd-window">
+            <div class="lcd-top-meta">
+              <span id="lcdDay">FRI</span>
+              <span id="lcdDateShort">04 DEC</span>
+            </div>
+            <div class="lcd-digits-row">
+              <div class="lcd-time" id="lcdTime">12:30</div>
+              <div class="lcd-ampm" id="lcdAmPm">PM</div>
+            </div>
+            <div class="lcd-next" id="lcdNext">NEXT --:--</div>
+          </div>
+        </div>
+
+        <div class="chassis-footer">
+          <div class="speaker-grille" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <button class="btn3d btn3d-accent btn3d-sm" id="btnNewAlarm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            SET ALARM
+          </button>
+        </div>
+      </div>
+
+      <div class="section-bar">
+        <span class="section-label">Active Alarm Channels</span>
+        <span class="section-label" id="alarmCountLbl">0 ACTIVE</span>
+      </div>
+
+      <div id="alarmList" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </section>
+
+    <!-- TAB 2: ROUTINES -->
+    <section class="view" id="view-routines">
+      <div class="section-bar">
+        <span class="section-label">Voice Routine Presets</span>
+        <button class="btn3d btn3d-accent btn3d-sm" id="btnNewRoutine">+ NEW PRESET</button>
+      </div>
+      <div id="routineList" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </section>
+
+    <!-- TAB 3: SOUND STUDIO & HARDWARE SETTINGS -->
+    <section class="view" id="view-studio">
+      <div class="section-bar">
+        <span class="section-label">Alarm Tones (100% Offline)</span>
+        <button class="btn3d btn3d-sm" id="btnStopAudio">STOP</button>
+      </div>
+
+      <div class="pad-grid" id="soundPadGrid"></div>
+
+      <!-- CUSTOM MP3 UPLOADER -->
+      <div class="alarm-module">
+        <div class="section-bar" style="padding:0;margin-bottom:10px;">
+          <span class="section-label">Your Custom MP3 / Ringtones</span>
+          <label class="btn3d btn3d-accent btn3d-sm" style="cursor:pointer;">
+            + ADD MP3
+            <input type="file" id="mp3UploadInput" accept="audio/*" style="display:none;" />
+          </label>
+        </div>
+        <div style="font-size:0.78rem;color:var(--text-sub);margin-bottom:10px;">
+          Apne phone se koi bhi asli song ya alarm MP3 add karein — offline save ho jayega aur kisi bhi alarm par bajega.
+        </div>
+        <div id="customAudioList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+
+      <!-- LOCK SCREEN & NOTIFICATION CONTROL -->
+      <div class="alarm-module">
+        <div class="section-bar" style="padding:0;margin-bottom:8px;">
+          <span class="section-label">Lock-Screen Controls</span>
+          <button class="btn3d btn3d-sm" id="btnEnableNotif">ALLOW ALERTS</button>
+        </div>
+        <div id="notifStatusTxt" style="font-size:0.76rem;color:var(--text-sub);line-height:1.45;">
+          Alarm bajne par Lock Screen Media Card show hoga — wahan Pause dabakar bina app khole alarm band kar sakte hain.
+        </div>
+      </div>
+
+      <!-- MIXER & VOICE CONTROLS -->
+      <div class="alarm-module">
+        <div class="section-label" style="margin-bottom:12px;">Audio & Tactile Settings</div>
+
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:700;margin-bottom:6px;">
+            <span>Alarm Music Volume</span>
+            <span id="volValLbl" style="font-family:var(--font-mono);">75%</span>
+          </div>
+          <input type="range" id="volSlider" min="15" max="100" value="75" />
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <div>
+            <div style="font-size:0.84rem;font-weight:700;">Smart Audio Ducking</div>
+            <div style="font-size:0.74rem;color:var(--text-sub);">Voice bolte waqt alarm music soft ho jayega</div>
+          </div>
+          <label class="hw-switch">
+            <input type="checkbox" id="duckSwitch" checked />
+            <span class="hw-track"><span class="hw-knob"></span></span>
+          </label>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <div style="font-size:0.84rem;font-weight:700;">3D Key Mechanical Click</div>
+            <div style="font-size:0.74rem;color:var(--text-sub);">Button press par subtle hardware click sound</div>
+          </div>
+          <label class="hw-switch">
+            <input type="checkbox" id="clickSwitch" checked />
+            <span class="hw-track"><span class="hw-knob"></span></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- OFFLINE VOICE CHECK -->
+      <div class="alarm-module">
+        <div class="section-label" style="margin-bottom:8px;">Offline Voice Check</div>
+        <div id="voiceInfo" style="font-size:0.76rem;color:var(--text-sub);margin-bottom:11px;">Checking device offline voices...</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn3d btn3d-sm" onclick="testVoice('hi-IN')">Test Hindi</button>
+          <button class="btn3d btn3d-sm" onclick="testVoice('gu-IN')">Test Gujarati</button>
+          <button class="btn3d btn3d-sm" onclick="testVoice('en-IN')">Test English</button>
+        </div>
+      </div>
+
+      <!-- HARDWARE FINISH -->
+      <div class="alarm-module">
+        <div class="section-label" style="margin-bottom:11px;">Clock Hardware Finish</div>
+        <div class="finish-grid">
+          <button class="btn3d finish-btn" data-finish="titanium">
+            <span class="finish-chip" style="background:linear-gradient(135deg,#2B3038,#FF6B2B);"></span>
+            Titanium
+          </button>
+          <button class="btn3d finish-btn" data-finish="brass">
+            <span class="finish-chip" style="background:linear-gradient(135deg,#2B221B,#D9A74A);"></span>
+            Brass
+          </button>
+          <button class="btn3d finish-btn" data-finish="ceramic">
+            <span class="finish-chip" style="background:linear-gradient(135deg,#F5F3EE,#E89611);"></span>
+            Ceramic
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- BOTTOM 3D DECK NAVIGATION -->
+  <nav class="bottom-deck">
+    <button class="btn3d deck-key active" data-tab="alarms">
+      <span class="led on"></span><span>CLOCK</span>
+    </button>
+    <button class="btn3d deck-key" data-tab="routines">
+      <span class="led"></span><span>ROUTINES</span>
+    </button>
+    <button class="btn3d deck-key" data-tab="studio">
+      <span class="led"></span><span>SOUNDS</span>
+    </button>
+  </nav>
+
+  <!-- ALARM / ROUTINE EDITOR MODAL -->
+  <div class="modal-bg" id="editorModal">
+    <div class="modal-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+        <div id="modalTitle" style="font-size:1rem;font-weight:800;letter-spacing:0.03em;text-transform:uppercase;">SET ALARM</div>
+        <button class="btn3d btn3d-icon" id="btnCloseModal" style="width:34px;height:34px;" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div id="timeField" class="field">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <label class="field-lbl" style="margin:0;">Alarm Time</label>
+          <button type="button" class="btn3d btn3d-sm" id="btnPlusOne">+1 MIN TEST</button>
+        </div>
+        <div class="time-module">
+          <div class="step-col">
+            <button type="button" class="btn3d btn3d-sm" id="hrUp" style="width:52px;">▲</button>
+            <div class="step-digits" id="stepHr">07</div>
+            <button type="button" class="btn3d btn3d-sm" id="hrDn" style="width:52px;">▼</button>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:2rem;color:var(--lcd-text);">:</div>
+          <div class="step-col">
+            <button type="button" class="btn3d btn3d-sm" id="minUp" style="width:52px;">▲</button>
+            <div class="step-digits" id="stepMin">00</div>
+            <button type="button" class="btn3d btn3d-sm" id="minDn" style="width:52px;">▼</button>
+          </div>
+          <div class="step-col" style="margin-left:6px;">
+            <button type="button" class="btn3d btn3d-sm" id="btnAM" style="width:52px;">AM</button>
+            <button type="button" class="btn3d btn3d-sm" id="btnPM" style="width:52px;">PM</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="daysField" class="field">
+        <label class="field-lbl">Repeat Schedule</label>
+        <div class="day-grid" id="dayGrid"></div>
+      </div>
+
+      <div class="field">
+        <label class="field-lbl">Alarm Name</label>
+        <input type="text" class="hw-input" id="fTitle" placeholder="e.g. Morning Wake-Up" />
+      </div>
+
+      <div class="field">
+        <label class="field-lbl">Spoken Language (Offline)</label>
+        <select class="hw-select" id="fLang">
+          <option value="hi-IN">Hindi (हिन्दी)</option>
+          <option value="gu-IN">Gujarati (ગુજરાતી)</option>
+          <option value="en-IN">English (India)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-lbl">Voice Announcement Message</label>
+        <textarea class="hw-textarea" id="fMessage" placeholder="Alarm bajne par kya bolna hai..."></textarea>
+      </div>
+
+      <div class="field">
+        <label class="field-lbl">Alarm Ringtone / Custom MP3</label>
+        <div style="display:flex;gap:8px;">
+          <select class="hw-select" id="fSound" style="flex:1;"></select>
+          <button type="button" class="btn3d btn3d-sm" id="btnPreviewTone">PLAY</button>
+        </div>
+      </div>
+
+      <div id="recField" class="field">
+        <label class="field-lbl">Personal Voice Clip (Optional · 100% Offline)</label>
+        <div style="background:var(--recess-bg);border-radius:14px;padding:12px;box-shadow:var(--recess-shadow);">
+          <div id="recStatus" style="font-family:var(--font-mono);font-size:0.73rem;color:#D1D5DB;margin-bottom:10px;">
+            No personal recording (uses offline TTS)
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn3d btn3d-sm" id="btnRec">RECORD VOICE</button>
+            <button type="button" class="btn3d btn3d-sm" id="btnRecPlay" style="display:none;">PLAY CLIP</button>
+            <button type="button" class="btn3d btn3d-danger btn3d-sm" id="btnRecClear" style="display:none;">CLEAR</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:18px;">
+        <button type="button" class="btn3d" style="flex:1;" id="btnCancelModal">CANCEL</button>
+        <button type="button" class="btn3d btn3d-accent" style="flex:1.4;" id="btnSaveModal">SAVE ALARM</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN RINGING OVERLAY -->
+  <div class="ring-screen" id="ringScreen">
+    <div>
+      <div id="ringToneTag" style="font-family:var(--font-mono);font-size:0.72rem;letter-spacing:0.16em;color:var(--accent);font-weight:700;margin-bottom:8px;">ALARM ACTIVE</div>
+      <div class="ring-lcd" id="ringTime">07:00</div>
+      <div id="ringTitle" style="font-size:1.25rem;font-weight:800;margin-top:8px;">Morning Wake-Up</div>
+    </div>
+
+    <div class="ring-bell-unit">
+      <svg style="width:54px;height:54px;color:var(--accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path>
+        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+      </svg>
+    </div>
+
+    <div class="ring-msg-box" id="ringMessage">Good morning!</div>
+
+    <div style="width:100%;max-width:360px;display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <button class="btn3d" id="btnSnooze" style="padding:16px;">SNOOZE 5M</button>
+      <button class="btn3d btn3d-accent" id="btnDismiss" style="padding:16px;">STOP ALARM</button>
+    </div>
+  </div>
+
+  <!-- NIGHTSTAND BEDSIDE MODE -->
+  <div class="bedside-screen" id="bedsideScreen">
+    <div class="bedside-digits" id="bedsideTime">12:30</div>
+    <div id="bedsideNext" style="font-family:var(--font-mono);font-size:0.82rem;color:var(--lcd-text);opacity:0.65;">NEXT --:--</div>
+    <div style="position:fixed;bottom:32px;display:flex;gap:12px;">
+      <button class="btn3d btn3d-sm" id="btnDimBedside">BRIGHTNESS</button>
+      <button class="btn3d btn3d-accent btn3d-sm" id="btnExitBedside">EXIT</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">SAVED</div>
+
+  <script>
+    /* ============================================================
+       0. LOCK-SCREEN MEDIA CONTROLLER (NO AUTO-PAUSE BUG)
+       ============================================================ */
+    const LockScreenBridge = (() => {
+      let carrierEl = null;
+      let carrierUrl = null;
+      let activeNotif = null;
+      let unlocked = false;
+
+      function getCarrierUrl() {
+        if (carrierUrl) return carrierUrl;
+        const rate = 8000, len = 8000;
+        const buf = new ArrayBuffer(44 + len);
+        const v = new DataView(buf);
+        const wr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+        wr(0, 'RIFF'); v.setUint32(4, 36 + len, true); wr(8, 'WAVE');
+        wr(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+        v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate, true);
+        v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+        wr(36, 'data'); v.setUint32(40, len, true);
+        for (let i = 0; i < len; i++) v.setUint8(44 + i, 128);
+        carrierUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+        return carrierUrl;
+      }
+
+      function unlock() {
+        if (unlocked) return;
+        unlocked = true;
+        try {
+          if (!carrierEl) {
+            carrierEl = new Audio(getCarrierUrl());
+            carrierEl.loop = true;
+          }
+          carrierEl.muted = true;
+          carrierEl.volume = 0.01;
+          const p = carrierEl.play();
+          if (p && p.then) {
+            p.then(() => {
+              if (!state.ringing) {
+                carrierEl.pause();
+                carrierEl.currentTime = 0;
+                carrierEl.muted = false;
+              }
+            }).catch(() => { unlocked = false; });
+          }
+        } catch (e) { unlocked = false; }
+      }
+
+      function makeArtworkUri() {
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+          <rect width="256" height="256" rx="56" fill="#171A1F"/>
+          <circle cx="128" cy="136" r="76" fill="#0B0D10" stroke="#FF6B2B" stroke-width="10"/>
+          <line x1="128" y1="136" x2="128" y2="86" stroke="#FFB84D" stroke-width="10" stroke-linecap="round"/>
+          <line x1="128" y1="136" x2="164" y2="152" stroke="#F2F4F7" stroke-width="8" stroke-linecap="round"/>
+          <circle cx="128" cy="136" r="8" fill="#FF6B2B"/>
+        </svg>`;
+        return 'data:image/svg+xml;base64,' + btoa(svg);
+      }
+
+      function requestPermission() {
+        if (!('Notification' in window)) return;
+        try {
+          if (Notification.permission === 'default') {
+            Notification.requestPermission().then(updateNotifLabel).catch(() => {});
+          }
+        } catch (e) {}
+      }
+
+      function updateNotifLabel() {
+        const el = document.getElementById('notifStatusTxt');
+        const btn = document.getElementById('btnEnableNotif');
+        if (!el || !btn) return;
+        if (!('Notification' in window)) {
+          btn.textContent = 'LOCK CARD ON';
+          el.textContent = 'Lock-Screen Media Card active hai: alarm bajne par lock screen par Pause dabakar seedha band kar sakte hain.';
+          return;
+        }
+        if (Notification.permission === 'granted') {
+          btn.textContent = 'ALERTS ON';
+          el.textContent = 'Notifications + Lock-Screen Media Card dono ready hain. Lock screen par Pause = Stop, Next = Snooze 5m.';
+        } else {
+          btn.textContent = 'ALLOW ALERTS';
+          el.textContent = 'Allow Alerts dabayein taaki lock screen par Alarm Notification + Media Pause button dono dikhein.';
+        }
+      }
+
+      function showForAlarm(alarm, onStop, onSnooze) {
+        try {
+          if (!carrierEl) {
+            carrierEl = new Audio(getCarrierUrl());
+            carrierEl.loop = true;
+          }
+          carrierEl.muted = false;
+          carrierEl.volume = 0.01;
+          carrierEl.play().catch(() => {});
+
+          if ('mediaSession' in navigator) {
+            const f = fmt12(alarm.hour24, alarm.minute);
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: `ALARM ${f.time} ${f.ampm} · ${alarm.title}`,
+              artist: alarm.message || 'Tap Pause to Stop Alarm',
+              album: 'SunoAlarm (Pause = Stop · Next = Snooze)',
+              artwork: [{ src: makeArtworkUri(), sizes: '256x256', type: 'image/svg+xml' }]
+            });
+            navigator.mediaSession.playbackState = 'playing';
+            navigator.mediaSession.setActionHandler('pause', () => onStop());
+            navigator.mediaSession.setActionHandler('stop', () => onStop());
+            navigator.mediaSession.setActionHandler('nexttrack', () => onSnooze());
+            navigator.mediaSession.setActionHandler('previoustrack', () => onStop());
+            navigator.mediaSession.setActionHandler('play', () => {
+              if (state.ringing) onStop();
+            });
+          }
+
+          if ('Notification' in window && Notification.permission === 'granted') {
+            const f = fmt12(alarm.hour24, alarm.minute);
+            activeNotif = new Notification(`ALARM · ${f.time} ${f.ampm} (${alarm.title})`, {
+              body: `${alarm.message}\nTap to open & stop alarm.`,
+              tag: 'sunoalarm-ringing',
+              renotify: true,
+              requireInteraction: true
+            });
+            activeNotif.onclick = () => { window.focus(); onStop(); };
+          }
+        } catch (e) {}
+      }
+
+      function keepAlive() {
+        if (!state.ringing) return;
+        try {
+          if (carrierEl && carrierEl.paused) {
+            carrierEl.muted = false;
+            carrierEl.volume = 0.01;
+            carrierEl.play().catch(() => {});
+          }
+          if ('mediaSession' in navigator) {
+            navigator.mediaSession.playbackState = 'playing';
+          }
+        } catch (e) {}
+      }
+
+      function clear() {
+        if (carrierEl) {
+          try { carrierEl.pause(); carrierEl.currentTime = 0; } catch (e) {}
+        }
+        if ('mediaSession' in navigator) {
+          try {
+            navigator.mediaSession.playbackState = 'none';
+            navigator.mediaSession.metadata = null;
+          } catch (e) {}
+        }
+        if (activeNotif) {
+          try { activeNotif.close(); } catch (e) {}
+          activeNotif = null;
+        }
+      }
+
+      return { unlock, requestPermission, updateNotifLabel, showForAlarm, keepAlive, clear };
+    })();
+
+    /* ============================================================
+       1. AUTHENTIC ALARM CLOCK AUDIO ENGINE (8 MUSICAL TONES + CUSTOM MP3)
+       ============================================================ */
+    const BUILTIN_TONES = [
+      { id: 'marimba',    name: 'Morning Marimba',    type: 'Warm Wood Melody' },
+      { id: 'reflection', name: 'Crystal Reflection', type: 'Flagship Chime' },
+      { id: 'kalimba',    name: 'Sunrise Kalimba',    type: 'Thumb Piano' },
+      { id: 'twinbell',   name: 'Classic Twin-Bell',  type: 'Vintage Metal Bell' },
+      { id: 'guitar',     name: 'Acoustic Dawn',      type: 'Plucked Guitar' },
+      { id: 'piano',      name: 'Soft Piano Wake',    type: 'Grand Chords' },
+      { id: 'zen',        name: 'Zen Bronze Chime',   type: 'Temple Resonance' },
+      { id: 'digital',    name: 'Precision Digital',  type: 'Crisp Watch Beep' }
+    ];
+
+    const AlarmAudio = (() => {
+      let ctx = null, masterGain = null, musicGain = null, reverbNode = null;
+      let cleanups = [];
+      let currentId = null;
+      let customAudioEl = null;
+      let customAudioUrl = null;
+      let vol = 0.75;
+      let ducked = false;
+      let duckEnabled = true;
+      let clickEnabled = true;
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          ctx = new AC();
+
+          const comp = ctx.createDynamicsCompressor();
+          comp.threshold.value = -12;
+          comp.ratio.value = 3.5;
+
+          masterGain = ctx.createGain();
+          masterGain.gain.value = 0.95;
+
+          musicGain = ctx.createGain();
+          musicGain.gain.value = vol;
+
+          reverbNode = ctx.createConvolver();
+          const len = Math.floor(ctx.sampleRate * 1.8);
+          const imp = ctx.createBuffer(2, len, ctx.sampleRate);
+          for (let ch = 0; ch < 2; ch++) {
+            const data = imp.getChannelData(ch);
+            for (let i = 0; i < len; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8);
+            }
+          }
+          reverbNode.buffer = imp;
+
+          const wetGain = ctx.createGain();
+          wetGain.gain.value = 0.28;
+
+          musicGain.connect(comp);
+          musicGain.connect(reverbNode);
+          reverbNode.connect(wetGain);
+          wetGain.connect(comp);
+          comp.connect(masterGain);
+          masterGain.connect(ctx.destination);
+        }
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      }
+
+      function playKeyClick() {
+        if (!clickEnabled) return;
+        try {
+          ensureCtx();
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1250, now);
+          osc.frequency.exponentialRampToValueAtTime(220, now + 0.022);
+          g.gain.setValueAtTime(0.06, now);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
+          osc.connect(g); g.connect(masterGain);
+          osc.start(now); osc.stop(now + 0.028);
+        } catch (e) {}
+      }
+
+      function strikeMarimba(freq, time, amp = 0.28) {
+        const o1 = ctx.createOscillator();
+        const o2 = ctx.createOscillator();
+        const g1 = ctx.createGain();
+        const g2 = ctx.createGain();
+        o1.type = 'sine'; o1.frequency.setValueAtTime(freq, time);
+        o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 4, time);
+        g1.gain.setValueAtTime(0.0001, time);
+        g1.gain.linearRampToValueAtTime(amp, time + 0.006);
+        g1.gain.exponentialRampToValueAtTime(0.0001, time + 0.58);
+        g2.gain.setValueAtTime(0.0001, time);
+        g2.gain.linearRampToValueAtTime(amp * 0.22, time + 0.003);
+        g2.gain.exponentialRampToValueAtTime(0.0001, time + 0.09);
+        o1.connect(g1); g1.connect(musicGain);
+        o2.connect(g2); g2.connect(musicGain);
+        o1.start(time); o2.start(time);
+        o1.stop(time + 0.62); o2.stop(time + 0.12);
+      }
+
+      function strikeBell(freq, time, dur = 1.6, amp = 0.22) {
+        const car = ctx.createOscillator();
+        const mod = ctx.createOscillator();
+        const modG = ctx.createGain();
+        const outG = ctx.createGain();
+        car.type = 'sine'; car.frequency.setValueAtTime(freq, time);
+        mod.type = 'sine'; mod.frequency.setValueAtTime(freq * 2.0, time);
+        modG.gain.setValueAtTime(freq * 0.65, time);
+        modG.gain.exponentialRampToValueAtTime(0.5, time + dur * 0.5);
+        outG.gain.setValueAtTime(0.0001, time);
+        outG.gain.linearRampToValueAtTime(amp, time + 0.008);
+        outG.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+        mod.connect(modG); modG.connect(car.frequency);
+        car.connect(outG); outG.connect(musicGain);
+        car.start(time); mod.start(time);
+        car.stop(time + dur + 0.05); mod.stop(time + dur + 0.05);
+      }
+
+      function pluckString(freq, time, dur = 1.8, amp = 0.22) {
+        const o1 = ctx.createOscillator();
+        const o2 = ctx.createOscillator();
+        o1.type = 'sawtooth'; o1.frequency.setValueAtTime(freq, time);
+        o2.type = 'triangle'; o2.frequency.setValueAtTime(freq * 1.002, time);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(Math.min(freq * 6, 3600), time);
+        lp.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.3, 350), time + dur * 0.7);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, time);
+        g.gain.linearRampToValueAtTime(amp, time + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+        o1.connect(lp); o2.connect(lp);
+        lp.connect(g); g.connect(musicGain);
+        o1.start(time); o2.start(time);
+        o1.stop(time + dur + 0.04); o2.stop(time + dur + 0.04);
+      }
+
+      function playPianoNote(freq, time, dur = 2.4, amp = 0.16) {
+        const o1 = ctx.createOscillator();
+        const o2 = ctx.createOscillator();
+        o1.type = 'triangle'; o1.frequency.setValueAtTime(freq, time);
+        o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 2, time);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(freq * 4.5, time);
+        lp.frequency.exponentialRampToValueAtTime(freq * 1.5, time + dur);
+        const g = ctx.createGain();
+        const g2 = ctx.createGain();
+        g2.gain.value = 0.22;
+        g.gain.setValueAtTime(0.0001, time);
+        g.gain.linearRampToValueAtTime(amp, time + 0.015);
+        g.gain.exponentialRampToValueAtTime(amp * 0.35, time + 0.45);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+        o1.connect(lp); o2.connect(g2); g2.connect(lp);
+        lp.connect(g); g.connect(musicGain);
+        o1.start(time); o2.start(time);
+        o1.stop(time + dur + 0.05); o2.stop(time + dur + 0.05);
+      }
+
+      function strikeTwinBell(time, amp = 0.2) {
+        const partials = [1640, 2410, 3180, 4290];
+        partials.forEach((f, idx) => {
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(f + (Math.random() * 14 - 7), time);
+          g.gain.setValueAtTime(0.0001, time);
+          g.gain.linearRampToValueAtTime(amp / (idx + 1.2), time + 0.002);
+          g.gain.exponentialRampToValueAtTime(0.0001, time + 0.16);
+          o.connect(g); g.connect(musicGain);
+          o.start(time); o.stop(time + 0.18);
+        });
+      }
+
+      function applyGain() {
+        const target = (ducked && duckEnabled) ? vol * 0.2 : vol;
+        if (musicGain && ctx) {
+          musicGain.gain.cancelScheduledValues(ctx.currentTime);
+          musicGain.gain.setTargetAtTime(target, ctx.currentTime, 0.14);
+        }
+        if (customAudioEl) {
+          customAudioEl.volume = Math.max(0, Math.min(1, target));
+        }
+      }
+
+      function stop() {
+        cleanups.forEach(fn => { try { fn(); } catch(e){} });
+        cleanups = [];
+        if (customAudioEl) {
+          customAudioEl.pause();
+          customAudioEl = null;
+        }
+        if (customAudioUrl) {
+          URL.revokeObjectURL(customAudioUrl);
+          customAudioUrl = null;
+        }
+        currentId = null;
+        document.querySelectorAll('.sound-pad').forEach(p => {
+          p.classList.remove('playing');
+          const led = p.querySelector('.led');
+          if (led) led.classList.remove('on');
+        });
+      }
+
+      async function start(id) {
+        ensureCtx();
+        stop();
+        currentId = id;
+
+        const pad = document.querySelector(`.sound-pad[data-tone="${id}"]`);
+        if (pad) {
+          pad.classList.add('playing');
+          const led = pad.querySelector('.led');
+          if (led) led.classList.add('on');
+        }
+
+        if (id && id.startsWith('mp3_')) {
+          const entry = await DB.get('customAudio', id);
+          if (entry?.blob) {
+            customAudioUrl = URL.createObjectURL(entry.blob);
+            customAudioEl = new Audio(customAudioUrl);
+            customAudioEl.loop = true;
+            applyGain();
+            customAudioEl.play().catch(() => {});
+            return;
+          }
+          id = 'marimba';
+        }
+
+        if (id === 'marimba') {
+          const pattern = [
+            [523.25, 0.00], [659.25, 0.22], [783.99, 0.44], [659.25, 0.66],
+            [880.00, 0.88], [783.99, 1.10], [659.25, 1.32], [523.25, 1.54],
+            [587.33, 1.98], [783.99, 2.20], [880.00, 2.42], [1046.50, 2.64]
+          ];
+          const playBar = () => {
+            ensureCtx();
+            const t = ctx.currentTime + 0.05;
+            pattern.forEach(([f, off]) => strikeMarimba(f, t + off, 0.30));
+          };
+          playBar();
+          const iv = setInterval(playBar, 3300);
+          cleanups.push(() => clearInterval(iv));
+        }
+        else if (id === 'reflection') {
+          const seq = [
+            [523.25, 0.00], [659.25, 0.25], [987.77, 0.50], [783.99, 0.75],
+            [659.25, 1.00], [587.33, 1.50], [783.99, 1.75], [1046.50, 2.00], [880.00, 2.35]
+          ];
+          const run = () => {
+            ensureCtx();
+            const t = ctx.currentTime + 0.05;
+            seq.forEach(([f, off]) => strikeBell(f, t + off, 1.7, 0.20));
+          };
+          run();
+          const iv = setInterval(run, 3400);
+          cleanups.push(() => clearInterval(iv));
+        }
+        else if (id === 'kalimba') {
+          const notes = [440, 523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 392];
+          let step = 0;
+          const tick = () => {
+            ensureCtx();
+            const t = ctx.currentTime + 0.02;
+            const f = notes[step % notes.length];
+            strikeMarimba(f, t, 0.22);
+            strikeBell(f * 2, t, 0.55, 0.07);
+            step++;
+          };
+          tick();
+          const iv = setInterval(tick, 340);
+          cleanups.push(() => clearInterval(iv));
+        }
+        else if (id === 'twinbell') {
+          const burst = () => {
+            ensureCtx();
+            const t = ctx.currentTime + 0.04;
+            for (let i = 0; i < 12; i++) strikeTwinBell(t + i * 0.062, 0.19);
+          };
+          burst();
+          const iv = setInterval(burst, 1550);
+          cleanups.push(() => clearInterval(iv));
+        }
+        else if (id === 'guitar') {
+          const chords = [
+            [196.00, 246.94, 293.66, 392.00, 493.88],
+            [164.81, 246.94, 329.63, 392.00, 493.88],
+            [130.81, 261.63, 329.63, 392.00, 523.25],
+            [146.83, 220.00, 293.66, 369.99, 440.00]
+          ];
+          let c = 0;
+          const strum = () => {
+            ensureCtx();
+            const t = ctx.currentTime + 0.04;
+            chords[c % chords.length].forEach((f, i) => pluckString(f, t + i * 0.18, 2.0, 0.18));
+            c++;
+          };
+          strum();
+          const iv = setInterval(strum, 2200);
+          cleanups.push(() => clearInterval(iv));
+        }
+        else if (id === 'piano') {
+          const prog = [
+            [261.63, 329.63, 392.00, 493.88],
+            [220.00, 261.63, 329.63, 392.00],
+            [174.61, 261.63, 329.63, 440.00],
+            [196.00, 293.66, 392.00, 493.88]
+          ];
+          let p = 0;
+          const play = () => {
+            ensureCtx();
+            const t = ctx.currentTime + 0.04;
+            prog[p % prog.length].forEach((f, i) => playPianoNote(f, t + i * 0.12, 2.7, 0.17));
+            p++;
+          };
+          play();
+          const iv = setInterval(play, 2900);
+          cleanups.push(() => clearInterval(iv));
+        }
+        else if (id === 'zen') {
+          const gong = () => {
+            ensureCtx();
+            const t = ctx.currentTime + 0.04;
+            strikeBell(261.63, t, 4.2, 0.22);
+            strikeBell(392.00, t + 0.65, 3.6, 0.14);
+            strikeBell(523.25, t + 1.30, 3.2, 0.12);
+          };
+          gong();
+          const iv = setInterval(gong, 4400);
+          cleanups.push(() => clearInterval(iv));
+        }
+        else if (id === 'digital') {
+          const beepSet = () => {
+            ensureCtx();
+            const t = ctx.currentTime + 0.04;
+            [0, 0.13, 0.26, 0.39].forEach(off => {
+              const o = ctx.createOscillator();
+              const g = ctx.createGain();
+              o.type = 'square';
+              o.frequency.setValueAtTime(2048, t + off);
+              const lp = ctx.createBiquadFilter();
+              lp.type = 'lowpass'; lp.frequency.value = 3400;
+              g.gain.setValueAtTime(0.0001, t + off);
+              g.gain.linearRampToValueAtTime(0.11, t + off + 0.005);
+              g.gain.setValueAtTime(0.11, t + off + 0.075);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + off + 0.09);
+              o.connect(lp); lp.connect(g); g.connect(musicGain);
+              o.start(t + off); o.stop(t + off + 0.1);
+            });
+          };
+          beepSet();
+          const iv = setInterval(beepSet, 1200);
+          cleanups.push(() => clearInterval(iv));
+        }
+
+        applyGain();
+      }
+
+      return {
+        ensureCtx, start, stop, playKeyClick,
+        setVolume: v => { vol = v; applyGain(); },
+        setDucking: f => { duckEnabled = f; applyGain(); },
+        setClick: f => { clickEnabled = f; },
+        duck: f => { ducked = f; applyGain(); },
+        getCurrent: () => currentId
+      };
+    })();
+
+    /* ============================================================
+       2. 100% OFFLINE FEMALE VOICE ENGINE (TTS + RECORDED CLIPS)
+       ============================================================ */
+    const VoiceEngine = (() => {
+      let voices = [];
+      let clipAudio = null;
+
+      function loadVoices() {
+        if (!('speechSynthesis' in window)) return;
+        voices = window.speechSynthesis.getVoices() || [];
+        const localCount = voices.filter(v => v.localService).length;
+        const el = document.getElementById('voiceInfo');
+        if (el) {
+          el.textContent = voices.length
+            ? `${voices.length} voices ready (${localCount} local offline). Auto-selecting female Hindi / Gujarati / English.`
+            : 'Device TTS active. Android Settings → Google Text-to-Speech mein Hindi/Gujarati pack offline download rakhein.';
+        }
+      }
+
+      if ('speechSynthesis' in window) {
+        loadVoices();
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+      }
+
+      function bestVoice(lang) {
+        if (!voices.length) loadVoices();
+        const pref = lang.split('-')[0].toLowerCase();
+        const femaleKeys = ['female', 'lekha', 'swara', 'heera', 'kalpana', 'samantha', 'zira', 'veena', 'aditi', 'priya', 'google हिन्दी', 'google ગુજરાતી'];
+        let picked = null, bestScore = -99;
+        voices.forEach(v => {
+          let s = 0;
+          const vl = (v.lang || '').toLowerCase();
+          const vn = (v.name || '').toLowerCase();
+          if (v.localService) s += 14;
+          if (vl === lang.toLowerCase()) s += 10;
+          else if (vl.startsWith(pref)) s += 6;
+          if (femaleKeys.some(k => vn.includes(k))) s += 7;
+          if (vn.includes('male') || vn.includes('rishi') || vn.includes('hemant')) s -= 6;
+          if (s > bestScore) { bestScore = s; picked = v; }
+        });
+        return picked;
+      }
+
+      function stop() {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        if (clipAudio) { clipAudio.pause(); clipAudio = null; }
+        AlarmAudio.duck(false);
+      }
+
+      function speak(text, lang = 'hi-IN', onDone) {
+        if (!text || !('speechSynthesis' in window)) {
+          if (onDone) onDone();
+          return;
+        }
+        window.speechSynthesis.cancel();
+        AlarmAudio.duck(true);
+        setTimeout(() => {
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = lang;
+          u.rate = 0.95;
+          u.pitch = 1.06;
+          const v = bestVoice(lang);
+          if (v) u.voice = v;
+
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            AlarmAudio.duck(false);
+            if (onDone) onDone();
+          };
+          u.onend = finish;
+          u.onerror = finish;
+          window._utt = u;
+          window.speechSynthesis.speak(u);
+          setTimeout(finish, Math.max(6000, text.length * 140));
+        }, 70);
+      }
+
+      function playClip(blob, onDone) {
+        stop();
+        const url = URL.createObjectURL(blob);
+        clipAudio = new Audio(url);
+        AlarmAudio.duck(true);
+        const end = () => {
+          URL.revokeObjectURL(url);
+          clipAudio = null;
+          AlarmAudio.duck(false);
+          if (onDone) onDone();
+        };
+        clipAudio.onended = end;
+        clipAudio.onerror = end;
+        clipAudio.play().catch(end);
+      }
+
+      return { speak, playClip, stop };
+    })();
+
+    /* ============================================================
+       3. INDEXEDDB OFFLINE VAULT
+       ============================================================ */
+    const DB = (() => {
+      let db = null;
+      function open() {
+        return new Promise((res, rej) => {
+          if (db) return res(db);
+          const req = indexedDB.open('SunoAlarm_ClockDB_v6', 1);
+          req.onupgradeneeded = e => {
+            const d = e.target.result;
+            ['alarms', 'routines', 'recordings', 'customAudio'].forEach(store => {
+              if (!d.objectStoreNames.contains(store)) d.createObjectStore(store, { keyPath: 'id' });
+            });
+          };
+          req.onsuccess = e => { db = e.target.result; res(db); };
+          req.onerror = e => rej(e.target.error);
+        });
+      }
+      async function run(store, mode, fn) {
+        const d = await open();
+        return new Promise((res, rej) => {
+          const req = fn(d.transaction(store, mode).objectStore(store));
+          req.onsuccess = () => res(req.result);
+          req.onerror = () => rej(req.error);
+        });
+      }
+      return {
+        getAll: s => run(s, 'readonly', st => st.getAll()),
+        get: (s, id) => run(s, 'readonly', st => st.get(id)),
+        put: (s, v) => run(s, 'readwrite', st => st.put(v)),
+        del: (s, id) => run(s, 'readwrite', st => st.delete(id))
+      };
+    })();
+
+    /* ============================================================
+       4. APP STATE, FINISHES & DEFAULTS
+       ============================================================ */
+    const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const FINISH_ORDER = ['titanium', 'brass', 'ceramic'];
+    const FINISH_META = {
+      titanium: { label: 'TITANIUM', bg: '#121417' },
+      brass:    { label: 'BRASS',    bg: '#130F0C' },
+      ceramic:  { label: 'CERAMIC',  bg: '#DAD6CE' }
+    };
+
+    const state = {
+      alarms: [],
+      routines: [],
+      customAudios: [],
+      recordingsSet: new Set(),
+      theme: localStorage.getItem('suno_clock_finish') || 'titanium',
+      editMode: 'alarm',
+      editId: null,
+      tempClip: null,
+      removedClip: false,
+      ringing: null,
+      ringTimer: null,
+      lastFired: '',
+      bedsideDim: 0,
+      wakeLock: null
+    };
+
+    const SEED_ALARMS = [
+      {
+        id: 'alm_wake',
+        hour24: 6, minute: 30,
+        days: [1,2,3,4,5,6],
+        title: 'Morning Wake-Up',
+        lang: 'hi-IN',
+        message: 'Suprabhat! Subah ke saadhe chhe baj gaye hain. Ab uth jaiye aur din ki shuruat karein.',
+        sound: 'marimba',
+        enabled: true
+      },
+      {
+        id: 'alm_med',
+        hour24: 13, minute: 30,
+        days: [0,1,2,3,4,5,6],
+        title: 'Lunch & Medicine',
+        lang: 'gu-IN',
+        message: 'બપોરના દોઢ વાગ્યા છે. જમવાનો અને દવા લેવાનો સમય થઈ ગયો છે.',
+        sound: 'reflection',
+        enabled: true
+      },
+      {
+        id: 'alm_night',
+        hour24: 22, minute: 30,
+        days: [0,1,2,3,4,5,6],
+        title: 'Bedtime Reminder',
+        lang: 'en-IN',
+        message: 'It is 10:30 PM. Time to rest and prepare for a peaceful sleep.',
+        sound: 'piano',
+        enabled: false
+      }
+    ];
+
+    const SEED_ROUTINES = [
+      { id: 'rt_1', title: 'Morning Water', lang: 'hi-IN', sound: 'kalimba', message: 'Uthne ke baad ek glass gunguna paani zaroor peejie.' },
+      { id: 'rt_2', title: 'Evening Walk', lang: 'en-IN', sound: 'guitar', message: 'Time for your 20 minute refreshing evening walk.' },
+      { id: 'rt_3', title: 'Night Meditation', lang: 'gu-IN', sound: 'zen', message: 'દસ મિનિટ શાંતિથી ઊંડા શ્વાસ લો અને મનને શાંત કરો.' }
+    ];
+
+    /* ============================================================
+       5. ANALOG DIAL TICKS & CLOCK ENGINE
+       ============================================================ */
+    function buildDialTicks() {
+      const g = document.getElementById('dialTicks');
+      let html = '';
+      for (let i = 0; i < 60; i++) {
+        const major = i % 5 === 0;
+        const angle = i * 6;
+        const y1 = major ? 8 : 10;
+        const y2 = major ? 17 : 14;
+        const w = major ? 2.2 : 1;
+        const col = major ? 'var(--tick-major)' : 'var(--tick-color)';
+        html += `<line x1="60" y1="${y1}" x2="60" y2="${y2}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" transform="rotate(${angle} 60 60)" />`;
+      }
+      g.innerHTML = html;
+    }
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function fmt12(h24, m) {
+      return { time: `${pad(h24 % 12 || 12)}:${pad(m)}`, ampm: h24 >= 12 ? 'PM' : 'AM' };
+    }
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg.toUpperCase();
+      el.classList.add('show');
+      clearTimeout(window._tT);
+      window._tT = setTimeout(() => el.classList.remove('show'), 2100);
+    }
+
+    function getToneLabel(id) {
+      const b = BUILTIN_TONES.find(x => x.id === id);
+      if (b) return b.name;
+      const c = state.customAudios.find(x => x.id === id);
+      if (c) return 'MP3: ' + c.name;
+      return 'Morning Marimba';
+    }
+
+    function applyFinish(name) {
+      state.theme = FINISH_META[name] ? name : 'titanium';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      localStorage.setItem('suno_clock_finish', state.theme);
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', FINISH_META[state.theme].bg);
+      updateStatusBar();
+      document.querySelectorAll('.finish-btn').forEach(b => b.classList.toggle('active', b.dataset.finish === state.theme));
+    }
+
+    function updateStatusBar() {
+      const online = navigator.onLine;
+      document.getElementById('statusTag').textContent = `${online ? 'ONLINE' : 'OFFLINE'} · ${FINISH_META[state.theme].label}`;
+      document.getElementById('netLed').classList.toggle('on', true);
+    }
+
+    function tickClock() {
+      const now = new Date();
+      const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+      const f = fmt12(h, m);
+
+      document.getElementById('lcdTime').textContent = f.time;
+      document.getElementById('lcdAmPm').textContent = f.ampm;
+      document.getElementById('bedsideTime').textContent = f.time;
+      document.getElementById('lcdDay').textContent = now.toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase();
+      document.getElementById('lcdDateShort').textContent = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }).toUpperCase();
+
+      const secDeg = s * 6;
+      const minDeg = m * 6 + s * 0.1;
+      const hrDeg = (h % 12) * 30 + m * 0.5;
+      document.getElementById('handSec').setAttribute('transform', `rotate(${secDeg} 60 60)`);
+      document.getElementById('handMin').setAttribute('transform', `rotate(${minDeg} 60 60)`);
+      document.getElementById('handHr').setAttribute('transform', `rotate(${hrDeg} 60 60)`);
+
+      if (s === 0) updateNextReadout();
+
+      const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${h}-${m}`;
+      if (key !== state.lastFired && !state.ringing) {
+        const day = now.getDay();
+        const due = state.alarms.find(a =>
+          a.enabled && a.hour24 === h && a.minute === m &&
+          (a.days.length === 0 || a.days.includes(day))
+        );
+        if (due) {
+          state.lastFired = key;
+          triggerRing(due.id);
+        }
+      }
+    }
+
+    function updateNextReadout() {
+      const active = state.alarms.filter(a => a.enabled);
+      document.getElementById('alarmCountLbl').textContent = `${active.length} ACTIVE`;
+      const lcdNext = document.getElementById('lcdNext');
+      const bedNext = document.getElementById('bedsideNext');
+
+      if (!active.length) {
+        lcdNext.textContent = 'NEXT: NO ALARM';
+        bedNext.textContent = 'NO ACTIVE ALARM';
+        return;
+      }
+      const now = new Date();
+      const nowM = now.getHours() * 60 + now.getMinutes();
+      let soonest = null, minDiff = 99999;
+      active.forEach(a => {
+        let diff = (a.hour24 * 60 + a.minute) - nowM;
+        if (diff <= 0) diff += 1440;
+        if (diff < minDiff) { minDiff = diff; soonest = a; }
+      });
+      const f = fmt12(soonest.hour24, soonest.minute);
+      const hrs = Math.floor(minDiff / 60), mins = minDiff % 60;
+      const span = hrs ? `${hrs}H ${mins}M` : `${mins}M`;
+      lcdNext.textContent = `NEXT ${f.time}${f.ampm[0]} · ${span}`;
+      bedNext.textContent = `${soonest.title.toUpperCase()} · ${f.time} ${f.ampm}`;
+    }
+
+    /* ============================================================
+       6. RENDER UI LISTS
+       ============================================================ */
+    function renderAlarms() {
+      const wrap = document.getElementById('alarmList');
+      if (!state.alarms.length) {
+        wrap.innerHTML = `
+          <div class="alarm-module empty-state">
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="13" r="8"></circle>
+                <path d="M12 9v4l2 2"></path>
+                <path d="M5 3 2 6"></path>
+                <path d="m22 6-3-3"></path>
+              </svg>
+            </div>
+            <div class="empty-title">No Alarms Set</div>
+            <div class="empty-sub">TAP + SET ALARM TO ADD</div>
+          </div>`;
+        updateNextReadout();
+        return;
+      }
+      const sorted = [...state.alarms].sort((a,b) => (a.hour24*60+a.minute) - (b.hour24*60+b.minute));
+      wrap.innerHTML = sorted.map(a => {
+        const f = fmt12(a.hour24, a.minute);
+        const hasRec = state.recordingsSet.has(a.id);
+        const daysTxt = a.days.length === 7 ? 'DAILY' : a.days.length === 0 ? 'ONCE' : a.days.map(d => DAYS[d]).join(' ');
+        const langTxt = a.lang === 'hi-IN' ? 'HINDI' : a.lang === 'gu-IN' ? 'GUJARATI' : 'ENGLISH';
+
+        return `
+          <div class="alarm-module ${a.enabled ? '' : 'off'}">
+            <div class="alarm-header">
+              <div>
+                <div class="alarm-readout">
+                  <strong>${f.time}</strong><span>${f.ampm}</span>
+                </div>
+                <div class="alarm-title">
+                  <span class="led ${a.enabled ? 'on' : ''}"></span>
+                  <span>${esc(a.title)}</span>
+                </div>
+                <div class="alarm-script">${esc(a.message)}</div>
+              </div>
+              <label class="hw-switch">
+                <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="toggleAlarm('${a.id}', this.checked)" />
+                <span class="hw-track"><span class="hw-knob"></span></span>
+              </label>
+            </div>
+            <div class="tag-row">
+              <span class="hw-tag">${esc(getToneLabel(a.sound))}</span>
+              <span class="hw-tag">${daysTxt}</span>
+              <span class="hw-tag">${hasRec ? 'MY VOICE OFFLINE' : langTxt + ' OFFLINE'}</span>
+            </div>
+            <div class="alarm-controls">
+              <div style="display:flex;gap:8px;">
+                <button class="btn3d btn3d-sm" onclick="triggerRing('${a.id}')">TEST RING</button>
+                <button class="btn3d btn3d-sm" onclick="openAlarmEditor('${a.id}')">EDIT</button>
+              </div>
+              <button class="btn3d btn3d-danger btn3d-sm" onclick="deleteAlarm('${a.id}')">DEL</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      updateNextReadout();
+    }
+
+    function renderRoutines() {
+      const wrap = document.getElementById('routineList');
+      wrap.innerHTML = state.routines.map(r => `
+        <div class="alarm-module">
+          <div class="alarm-title" style="margin-top:0;">${esc(r.title)}</div>
+          <div class="alarm-script">${esc(r.message)}</div>
+          <div class="tag-row">
+            <span class="hw-tag">${esc(getToneLabel(r.sound))}</span>
+            <span class="hw-tag">${r.lang}</span>
+          </div>
+          <div class="alarm-controls">
+            <button class="btn3d btn3d-accent btn3d-sm" onclick="useRoutine('${r.id}')">USE AS ALARM</button>
+            <div style="display:flex;gap:8px;">
+              <button class="btn3d btn3d-sm" onclick="openRoutineEditor('${r.id}')">EDIT</button>
+              <button class="btn3d btn3d-danger btn3d-sm" onclick="deleteRoutine('${r.id}')">DEL</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderSoundPads() {
+      const grid = document.getElementById('soundPadGrid');
+      grid.innerHTML = BUILTIN_TONES.map(t => `
+        <button class="sound-pad" data-tone="${t.id}" onclick="toggleTone('${t.id}')">
+          <div class="pad-top">
+            <span class="led"></span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.65;">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+          </div>
+          <div class="pad-name">${t.name}</div>
+          <div class="pad-type">${t.type}</div>
+        </button>
+      `).join('');
+
+      const mp3Wrap = document.getElementById('customAudioList');
+      if (!state.customAudios.length) {
+        mp3Wrap.innerHTML = `<div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted);padding:6px 0;">No custom MP3 added yet.</div>`;
+      } else {
+        mp3Wrap.innerHTML = state.customAudios.map(c => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--recess-bg);border-radius:11px;">
+            <div style="font-size:0.8rem;font-weight:650;color:#F3F4F6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.name)}</div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="btn3d btn3d-sm" onclick="toggleTone('${c.id}')">PLAY</button>
+              <button class="btn3d btn3d-danger btn3d-sm" onclick="deleteCustomMp3('${c.id}')">DEL</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const sel = document.getElementById('fSound');
+      const curVal = sel.value;
+      sel.innerHTML =
+        `<optgroup label="Built-in Alarm Tones">` +
+        BUILTIN_TONES.map(t => `<option value="${t.id}">${t.name} — ${t.type}</option>`).join('') +
+        `</optgroup>` +
+        (state.customAudios.length
+          ? `<optgroup label="My Offline MP3s">` +
+            state.customAudios.map(c => `<option value="${c.id}">MP3: ${esc(c.name)}</option>`).join('') +
+            `</optgroup>`
+          : '');
+      if (curVal) sel.value = curVal;
+    }
+
+    /* ============================================================
+       7. ALARM RINGING, SNOOZE & LOCK-SCREEN TRIGGER
+       ============================================================ */
+    async function triggerRing(id) {
+      const a = state.alarms.find(x => x.id === id);
+      if (!a) return;
+      stopRing();
+      state.ringing = a;
+
+      const f = fmt12(a.hour24, a.minute);
+      document.getElementById('ringTime').textContent = `${f.time} ${f.ampm}`;
+      document.getElementById('ringTitle').textContent = a.title;
+      document.getElementById('ringMessage').textContent = a.message;
+      document.getElementById('ringToneTag').textContent = getToneLabel(a.sound).toUpperCase();
+      document.getElementById('ringScreen').classList.add('active');
+
+      AlarmAudio.start(a.sound || 'marimba');
+      if (navigator.vibrate) navigator.vibrate([400, 220, 400, 220, 400]);
+
+      LockScreenBridge.showForAlarm(a, stopRing, snoozeRing);
+
+      const rec = await DB.get('recordings', a.id);
+      const announce = () => {
+        if (!state.ringing) return;
+        const afterSpeak = () => LockScreenBridge.keepAlive();
+        if (rec?.blob) VoiceEngine.playClip(rec.blob, afterSpeak);
+        else VoiceEngine.speak(a.message, a.lang, afterSpeak);
+      };
+
+      setTimeout(announce, 1100);
+      state.ringTimer = setInterval(announce, 8500);
+    }
+
+    function stopRing() {
+      clearInterval(state.ringTimer);
+      state.ringTimer = null;
+      state.ringing = null;
+      LockScreenBridge.clear();
+      VoiceEngine.stop();
+      AlarmAudio.stop();
+      document.getElementById('ringScreen').classList.remove('active');
+    }
+
+    async function snoozeRing() {
+      if (!state.ringing) return;
+      const base = state.ringing;
+      const d = new Date(Date.now() + 5 * 60000);
+      const snz = {
+        ...base,
+        id: 'snz_' + Date.now(),
+        hour24: d.getHours(),
+        minute: d.getMinutes(),
+        days: [],
+        title: `${base.title} (Snooze)`,
+        enabled: true
+      };
+      stopRing();
+      await DB.put('alarms', snz);
+      state.alarms.push(snz);
+      renderAlarms();
+      toast('Snoozed 5 min');
+    }
+
+    /* ============================================================
+       8. MODAL EDITOR, RECORDER & MP3 UPLOAD
+       ============================================================ */
+    let sH = 7, sM = 0, sAM = true, sDays = [1,2,3,4,5,6];
+    let recorder = null, chunks = [];
+
+    function renderStepper() {
+      document.getElementById('stepHr').textContent = pad(sH);
+      document.getElementById('stepMin').textContent = pad(sM);
+      document.getElementById('btnAM').classList.toggle('btn3d-accent', sAM);
+      document.getElementById('btnPM').classList.toggle('btn3d-accent', !sAM);
+    }
+
+    function renderDayKeys() {
+      document.getElementById('dayGrid').innerHTML = DAYS.map((d, i) => `
+        <button type="button" class="btn3d day-key ${sDays.includes(i) ? 'active' : ''}" onclick="toggleDay(${i})">${d}</button>
+      `).join('');
+    }
+
+    window.toggleDay = i => {
+      AlarmAudio.playKeyClick();
+      sDays = sDays.includes(i) ? sDays.filter(x => x !== i) : [...sDays, i].sort();
+      renderDayKeys();
+    };
+
+    function setRecStatus(txt, showClipBtns) {
+      document.getElementById('recStatus').textContent = txt;
+      document.getElementById('btnRecPlay').style.display = showClipBtns ? 'inline-flex' : 'none';
+      document.getElementById('btnRecClear').style.display = showClipBtns ? 'inline-flex' : 'none';
+    }
+
+    function openAlarmEditor(id = null, prefill = null) {
+      LockScreenBridge.unlock();
+      LockScreenBridge.requestPermission();
+      state.editMode = 'alarm';
+      state.editId = id;
+      state.tempClip = null;
+      state.removedClip = false;
+      document.getElementById('timeField').style.display = 'block';
+      document.getElementById('daysField').style.display = 'block';
+      document.getElementById('recField').style.display = 'block';
+      document.getElementById('modalTitle').textContent = id ? 'EDIT ALARM' : 'SET NEW ALARM';
+
+      const src = id ? state.alarms.find(x => x.id === id) : prefill;
+      if (src) {
+        sAM = (src.hour24 ?? 7) < 12;
+        sH = (src.hour24 ?? 7) % 12 || 12;
+        sM = src.minute ?? 0;
+        sDays = [...(src.days || [1,2,3,4,5,6])];
+        document.getElementById('fTitle').value = src.title || '';
+        document.getElementById('fLang').value = src.lang || 'hi-IN';
+        document.getElementById('fMessage').value = src.message || '';
+        document.getElementById('fSound').value = src.sound || 'marimba';
+      } else {
+        const d = new Date(Date.now() + 5 * 60000);
+        sAM = d.getHours() < 12;
+        sH = d.getHours() % 12 || 12;
+        sM = d.getMinutes();
+        sDays = [0,1,2,3,4,5,6];
+        document.getElementById('fTitle').value = '';
+        document.getElementById('fLang').value = 'hi-IN';
+        document.getElementById('fMessage').value = '';
+        document.getElementById('fSound').value = 'marimba';
+      }
+
+      const hasRec = id && state.recordingsSet.has(id);
+      setRecStatus(hasRec ? 'Personal voice clip saved offline' : 'No personal recording (uses offline TTS)', hasRec);
+      renderStepper();
+      renderDayKeys();
+      document.getElementById('editorModal').classList.add('open');
+    }
+
+    function openRoutineEditor(id = null) {
+      state.editMode = 'routine';
+      state.editId = id;
+      document.getElementById('timeField').style.display = 'none';
+      document.getElementById('daysField').style.display = 'none';
+      document.getElementById('recField').style.display = 'none';
+      document.getElementById('modalTitle').textContent = id ? 'EDIT PRESET' : 'NEW ROUTINE PRESET';
+
+      const r = id ? state.routines.find(x => x.id === id) : null;
+      document.getElementById('fTitle').value = r?.title || '';
+      document.getElementById('fLang').value = r?.lang || 'hi-IN';
+      document.getElementById('fMessage').value = r?.message || '';
+      document.getElementById('fSound').value = r?.sound || 'kalimba';
+      document.getElementById('editorModal').classList.add('open');
+    }
+
+    function closeModal() {
+      AlarmAudio.stop();
+      VoiceEngine.stop();
+      if (recorder && recorder.state === 'recording') recorder.stop();
+      document.getElementById('editorModal').classList.remove('open');
+    }
+
+    async function saveModal() {
+      LockScreenBridge.unlock();
+      LockScreenBridge.requestPermission();
+      const title = document.getElementById('fTitle').value.trim() || 'Voice Alarm';
+      const lang = document.getElementById('fLang').value;
+      const message = document.getElementById('fMessage').value.trim() || `${title} ka samay ho gaya hai.`;
+      const sound = document.getElementById('fSound').value || 'marimba';
+
+      if (state.editMode === 'routine') {
+        const item = { id: state.editId || 'rt_' + Date.now(), title, lang, message, sound };
+        await DB.put('routines', item);
+        const i = state.routines.findIndex(x => x.id === item.id);
+        if (i >= 0) state.routines[i] = item; else state.routines.push(item);
+        renderRoutines();
+        toast('Preset saved');
+        closeModal();
+        return;
+      }
+
+      let h24 = sH % 12;
+      if (!sAM) h24 += 12;
+      const id = state.editId || 'alm_' + Date.now();
+      const alarm = { id, hour24: h24, minute: sM, days: [...sDays], title, lang, message, sound, enabled: true };
+      await DB.put('alarms', alarm);
+
+      if (state.tempClip) {
+        await DB.put('recordings', { id, blob: state.tempClip });
+        state.recordingsSet.add(id);
+      } else if (state.removedClip) {
+        await DB.del('recordings', id);
+        state.recordingsSet.delete(id);
+      }
+
+      const i = state.alarms.findIndex(x => x.id === id);
+      if (i >= 0) state.alarms[i] = alarm; else state.alarms.push(alarm);
+      renderAlarms();
+      toast('Alarm saved offline');
+      closeModal();
+    }
+
+    /* GLOBAL ACTIONS */
+    window.toggleAlarm = async (id, checked) => {
+      LockScreenBridge.unlock();
+      AlarmAudio.playKeyClick();
+      const a = state.alarms.find(x => x.id === id);
+      if (!a) return;
+      a.enabled = checked;
+      await DB.put('alarms', a);
+      renderAlarms();
+    };
+
+    window.deleteAlarm = async id => {
+      await DB.del('alarms', id);
+      await DB.del('recordings', id);
+      state.recordingsSet.delete(id);
+      state.alarms = state.alarms.filter(x => x.id !== id);
+      renderAlarms();
+      toast('Alarm deleted');
+    };
+
+    window.deleteRoutine = async id => {
+      await DB.del('routines', id);
+      state.routines = state.routines.filter(x => x.id !== id);
+      renderRoutines();
+      toast('Preset deleted');
+    };
+
+    window.useRoutine = id => {
+      const r = state.routines.find(x => x.id === id);
+      if (!r) return;
+      const d = new Date(Date.now() + 2 * 60000);
+      openAlarmEditor(null, { ...r, hour24: d.getHours(), minute: d.getMinutes(), days: [0,1,2,3,4,5,6] });
+    };
+
+    window.toggleTone = id => {
+      if (AlarmAudio.getCurrent() === id) AlarmAudio.stop();
+      else AlarmAudio.start(id);
+    };
+
+    window.deleteCustomMp3 = async id => {
+      if (AlarmAudio.getCurrent() === id) AlarmAudio.stop();
+      await DB.del('customAudio', id);
+      state.customAudios = state.customAudios.filter(x => x.id !== id);
+      renderSoundPads();
+      toast('MP3 removed');
+    };
+
+    window.testVoice = lang => {
+      const sample = {
+        'hi-IN': 'Namaste! SunoAlarm offline voice bilkul clear kaam kar rahi hai.',
+        'gu-IN': 'નમસ્તે! સુનો અલાર્મ ઓફલાઇન અવાજ બિલકુલ સરસ ચાલે છે.',
+        'en-IN': 'Hello! Your SunoAlarm offline voice clock is ready.'
+      };
+      VoiceEngine.speak(sample[lang], lang);
+    };
+
+    /* ============================================================
+       9. WIRE HARDWARE BUTTONS & EVENTS
+       ============================================================ */
+    document.addEventListener('pointerdown', e => {
+      AlarmAudio.ensureCtx();
+      LockScreenBridge.unlock();
+      if (e.target.closest('.btn3d, .sound-pad')) AlarmAudio.playKeyClick();
+    });
+
+    document.querySelectorAll('.deck-key').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.deck-key').forEach(b => {
+          b.classList.remove('active');
+          b.querySelector('.led').classList.remove('on');
+        });
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        btn.querySelector('.led').classList.add('on');
+        document.getElementById('view-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    document.getElementById('btnFinish').onclick = () => {
+      const next = FINISH_ORDER[(FINISH_ORDER.indexOf(state.theme) + 1) % FINISH_ORDER.length];
+      applyFinish(next);
+      toast('Finish: ' + FINISH_META[next].label);
+    };
+
+    document.querySelectorAll('.finish-btn').forEach(b => {
+      b.onclick = () => {
+        applyFinish(b.dataset.finish);
+        toast('Finish: ' + FINISH_META[b.dataset.finish].label);
+      };
+    });
+
+    document.getElementById('btnQuickBell').onclick = () => {
+      if (AlarmAudio.getCurrent()) {
+        AlarmAudio.stop();
+        toast('Sound stopped');
+      } else {
+        AlarmAudio.start('marimba');
+        toast('Playing Morning Marimba');
+      }
+    };
+
+    document.getElementById('btnEnableNotif').onclick = () => {
+      LockScreenBridge.requestPermission();
+      toast('Alert permission checked');
+    };
+
+    document.getElementById('btnStopAudio').onclick = () => { AlarmAudio.stop(); VoiceEngine.stop(); };
+    document.getElementById('btnNewAlarm').onclick = () => openAlarmEditor();
+    document.getElementById('btnNewRoutine').onclick = () => openRoutineEditor();
+    document.getElementById('btnCloseModal').onclick = closeModal;
+    document.getElementById('btnCancelModal').onclick = closeModal;
+    document.getElementById('btnSaveModal').onclick = saveModal;
+
+    document.getElementById('hrUp').onclick = () => { sH = sH === 12 ? 1 : sH + 1; renderStepper(); };
+    document.getElementById('hrDn').onclick = () => { sH = sH === 1 ? 12 : sH - 1; renderStepper(); };
+    document.getElementById('minUp').onclick = () => { sM = (sM + 1) % 60; renderStepper(); };
+    document.getElementById('minDn').onclick = () => { sM = (sM + 59) % 60; renderStepper(); };
+    document.getElementById('btnAM').onclick = () => { sAM = true; renderStepper(); };
+    document.getElementById('btnPM').onclick = () => { sAM = false; renderStepper(); };
+
+    document.getElementById('btnPlusOne').onclick = () => {
+      const d = new Date(Date.now() + 60000);
+      sAM = d.getHours() < 12;
+      sH = d.getHours() % 12 || 12;
+      sM = d.getMinutes();
+      renderStepper();
+      toast('Set to +1 min');
+    };
+
+    document.getElementById('btnPreviewTone').onclick = () => {
+      const id = document.getElementById('fSound').value;
+      if (AlarmAudio.getCurrent() === id) AlarmAudio.stop();
+      else AlarmAudio.start(id);
+    };
+
+    document.getElementById('mp3UploadInput').addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const entry = {
+        id: 'mp3_' + Date.now(),
+        name: file.name.replace(/\.[^/.]+$/, '').slice(0, 32),
+        blob: file
+      };
+      await DB.put('customAudio', entry);
+      state.customAudios.push(entry);
+      renderSoundPads();
+      toast('MP3 saved offline');
+      e.target.value = '';
+    });
+
+    document.getElementById('btnRec').onclick = async () => {
+      const btn = document.getElementById('btnRec');
+      if (recorder && recorder.state === 'recording') {
+        recorder.stop();
+        btn.textContent = 'RECORD VOICE';
+        btn.classList.remove('btn3d-danger');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        chunks = [];
+        recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+        recorder.onstop = () => {
+          state.tempClip = new Blob(chunks, { type: 'audio/webm' });
+          state.removedClip = false;
+          stream.getTracks().forEach(t => t.stop());
+          setRecStatus('New personal voice clip ready', true);
+        };
+        recorder.start();
+        btn.textContent = 'STOP RECORDING';
+        btn.classList.add('btn3d-danger');
+        document.getElementById('recStatus').textContent = 'Recording microphone...';
+      } catch (err) {
+        toast('Allow mic permission');
+      }
+    };
+
+    document.getElementById('btnRecPlay').onclick = async () => {
+      if (state.tempClip) VoiceEngine.playClip(state.tempClip);
+      else if (state.editId) {
+        const r = await DB.get('recordings', state.editId);
+        if (r?.blob) VoiceEngine.playClip(r.blob);
+      }
+    };
+
+    document.getElementById('btnRecClear').onclick = () => {
+      state.tempClip = null;
+      state.removedClip = true;
+      setRecStatus('Personal clip removed (uses offline TTS)', false);
+    };
+
+    document.getElementById('volSlider').oninput = e => {
+      const v = Number(e.target.value);
+      document.getElementById('volValLbl').textContent = v + '%';
+      AlarmAudio.setVolume(v / 100);
+    };
+    document.getElementById('duckSwitch').onchange = e => AlarmAudio.setDucking(e.target.checked);
+    document.getElementById('clickSwitch').onchange = e => AlarmAudio.setClick(e.target.checked);
+
+    document.getElementById('btnDismiss').onclick = stopRing;
+    document.getElementById('btnSnooze').onclick = snoozeRing;
+
+    document.getElementById('btnBedside').onclick = async () => {
+      document.getElementById('bedsideScreen').classList.add('active');
+      try { if ('wakeLock' in navigator) state.wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
+    };
+    document.getElementById('btnExitBedside').onclick = () => {
+      document.getElementById('bedsideScreen').classList.remove('active');
+      if (state.wakeLock) { state.wakeLock.release().catch(()=>{}); state.wakeLock = null; }
+    };
+    document.getElementById('btnDimBedside').onclick = () => {
+      const lvls = [1, 0.5, 0.22];
+      state.bedsideDim = (state.bedsideDim + 1) % lvls.length;
+      document.getElementById('bedsideTime').style.opacity = lvls[state.bedsideDim];
+    };
+
+    window.addEventListener('online', updateStatusBar);
+    window.addEventListener('offline', updateStatusBar);
+
+    async function init() {
+      buildDialTicks();
+      applyFinish(state.theme);
+      LockScreenBridge.updateNotifLabel();
+
+      let alarms = await DB.getAll('alarms');
+      if (!alarms.length) {
+        for (const a of SEED_ALARMS) await DB.put('alarms', a);
+        alarms = [...SEED_ALARMS];
+      }
+      state.alarms = alarms;
+
+      let routines = await DB.getAll('routines');
+      if (!routines.length) {
+        for (const r of SEED_ROUTINES) await DB.put('routines', r);
+        routines = [...SEED_ROUTINES];
+      }
+      state.routines = routines;
+
+      state.customAudios = await DB.getAll('customAudio');
+      const recs = await DB.getAll('recordings');
+      state.recordingsSet = new Set(recs.map(r => r.id));
+
+      renderSoundPads();
+      renderAlarms();
+      renderRoutines();
+      tickClock();
+      setInterval(tickClock, 1000);
+    }
+
+    init();
+  </script>
+</body>
+</html>
