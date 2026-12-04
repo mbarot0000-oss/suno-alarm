@@ -33,6 +33,97 @@ jobs:
           node setup-native.js
           npx cap sync android
 
+      - name: Apply Custom App Icon
+        run: |
+          python3 -c "import PIL" 2>/dev/null || (sudo apt-get update && sudo apt-get install -y python3-pil)
+          python3 - << 'EOF'
+          import os, glob
+          from PIL import Image
+
+          src = None
+          for name in ['icon.png', 'icon.jpg', 'icon.jpeg', 'icon.webp', 'Icon.png', 'ICON.PNG']:
+              if os.path.exists(name):
+                  src = name
+                  break
+
+          if not src:
+              print("No icon.png/jpg found, keeping default icon.")
+              raise SystemExit(0)
+
+          print("Applying custom icon from:", src)
+          img = Image.open(src).convert("RGBA")
+          w, h = img.size
+          side = min(w, h)
+          left = (w - side) // 2
+          top = (h - side) // 2
+          img = img.crop((left, top, left + side, top + side))
+
+          corners = [
+              img.getpixel((0, 0)),
+              img.getpixel((side - 1, 0)),
+              img.getpixel((0, side - 1)),
+              img.getpixel((side - 1, side - 1)),
+          ]
+          transparent_bg = any(c[3] < 200 for c in corners)
+          flat_bg = (not transparent_bg) and all(
+              abs(c[0] - corners[0][0]) < 35 and
+              abs(c[1] - corners[0][1]) < 35 and
+              abs(c[2] - corners[0][2]) < 35
+              for c in corners
+          )
+          bg_rgba = (23, 26, 31, 255) if transparent_bg else (corners[0][0], corners[0][1], corners[0][2], 255)
+          resample = getattr(Image, 'Resampling', Image).LANCZOS
+
+          res_dir = "android/app/src/main/res"
+          densities = {
+              "mdpi": (48, 108),
+              "hdpi": (72, 162),
+              "xhdpi": (96, 216),
+              "xxhdpi": (144, 324),
+              "xxxhdpi": (192, 432),
+          }
+
+          for d, (leg_sz, adp_sz) in densities.items():
+              mdir = os.path.join(res_dir, f"mipmap-{d}")
+              os.makedirs(mdir, exist_ok=True)
+              for old in glob.glob(os.path.join(mdir, "ic_launcher*")):
+                  os.remove(old)
+
+              if transparent_bg:
+                  leg = Image.new("RGBA", (leg_sz, leg_sz), bg_rgba)
+                  inner = img.resize((int(leg_sz * 0.82), int(leg_sz * 0.82)), resample)
+                  off = (leg_sz - inner.size[0]) // 2
+                  leg.paste(inner, (off, off), inner)
+              else:
+                  leg = img.resize((leg_sz, leg_sz), resample)
+
+              leg.save(os.path.join(mdir, "ic_launcher.png"))
+              leg.save(os.path.join(mdir, "ic_launcher_round.png"))
+
+              if transparent_bg or flat_bg:
+                  bg = Image.new("RGBA", (adp_sz, adp_sz), bg_rgba)
+                  fg = Image.new("RGBA", (adp_sz, adp_sz), (0, 0, 0, 0))
+                  fg_sz = int(adp_sz * (0.66 if transparent_bg else 0.72))
+                  inner = img.resize((fg_sz, fg_sz), resample)
+                  off = (adp_sz - fg_sz) // 2
+                  fg.paste(inner, (off, off), inner)
+              else:
+                  bg = img.resize((adp_sz, adp_sz), resample)
+                  fg = img.resize((adp_sz, adp_sz), resample)
+
+              bg.save(os.path.join(mdir, "ic_launcher_background.png"))
+              fg.save(os.path.join(mdir, "ic_launcher_foreground.png"))
+
+          anydpi = os.path.join(res_dir, "mipmap-anydpi-v26")
+          os.makedirs(anydpi, exist_ok=True)
+          xml = '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n  <background android:drawable="@mipmap/ic_launcher_background"/>\n  <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n</adaptive-icon>\n'
+          with open(os.path.join(anydpi, "ic_launcher.xml"), "w") as f:
+              f.write(xml)
+          with open(os.path.join(anydpi, "ic_launcher_round.xml"), "w") as f:
+              f.write(xml)
+          print("Custom app icon applied successfully!")
+          EOF
+
       - name: Compile Android APK
         run: |
           cd android
