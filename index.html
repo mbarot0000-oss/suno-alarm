@@ -2066,7 +2066,7 @@
     })();
 
     /* ============================================================
-       4. APP STATE, FINISHES & SMART VOICE ALARM PARSER
+       4. APP STATE, FINISHES & GUJARATI/HINDI/ENGLISH VOICE PARSER
        ============================================================ */
     const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     const FINISH_ORDER = ['titanium', 'brass', 'ceramic'];
@@ -2105,27 +2105,65 @@
       { id: 'rt_3', title: 'Night Meditation', lang: 'gu-IN', sound: 'zen', message: 'દસ મિનિટ શાંતિથી ઊંડા શ્વાસ લો અને મનને શાંત કરો.' }
     ];
 
-    function formatSmartReminder(rawNote, lang, f) {
+    function escapeRe(s) {
+      return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function formatDurationFallback(totalMins, lang) {
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      if (lang === 'gu-IN') {
+        const lbl = h && m ? `${h} કલાક ${m} મિનિટ` : h ? `${h} કલાક` : `${m} મિનિટ`;
+        return {
+          title: `${lbl} અલાર્મ`,
+          message: `તમારો ${lbl} નો સમય પૂરો થઈ ગયો છે.`
+        };
+      }
+      if (lang === 'en-IN') {
+        const lbl = h && m ? `${h} hr ${m} min` : h ? `${h} ${h === 1 ? 'hour' : 'hours'}` : `${m} ${m === 1 ? 'minute' : 'minutes'}`;
+        return {
+          title: `${lbl} Alarm`,
+          message: `Your ${lbl} alarm is ringing.`
+        };
+      }
+      const lbl = h && m ? `${h} घंटे ${m} मिनट` : h ? `${h} ${h === 1 ? 'घंटा' : 'घंटे'}` : `${m} मिनट`;
+      return {
+        title: `${lbl} अलार्म`,
+        message: `आपका ${lbl} का समय पूरा हो गया है।`
+      };
+    }
+
+    function formatSmartReminder(rawNote, lang, f, durationMins = 0) {
       let clean = String(rawNote || '').trim();
+
+      // Remove leading/trailing time-talk & filler words (Gujarati, Hindi, English)
+      clean = clean
+        .replace(/^(?:મારે|મને|મારું|મારી|મારા|હું|અમારે|આપણે|मुझे|मुझको|मेरे\s*को|मेरा|मेरी|मैं|हमें|हमको)\s+/i, '')
+        .replace(/^(?:mujhe|muje|mujhko|mere\s*ko|mera|meri|main|mein|mare|mane|maru|mari|humko|hume)\s+/i, '')
+        .replace(/^(?:i\s+(?:have\s+to|need\s+to|want\s+to|must|got\s+to|am\s+going\s+to)|i'm\s+going\s+to|remind\s+me\s+to|wake\s+me\s+up\s+(?:to|for)|my)\s+/i, '')
+        .replace(/\s*(?:નો|ની|નું|ના|કા|की|के|को)?\s*(?:ટાઈમ|ટાઇમ|સમય|टाइम|समय|time)\s*(?:થઈ\s*જશે|થઈ\s*ગયો\s*છે|થશે|છે|હોય\s*છે|હોય|हो\s*जाएगा|होगा|है|hai|he|che|chhe)?$/i, '')
+        .replace(/\s*(?:યાદ\s*અપાવી\s*દેજો|યાદ\s*અપાવજો|યાદ\s*કરાવજો|બોલીને\s*ઉઠાડી\s*દેજો|બોલીને\s*ઉઠાડજો|ઉઠાડી\s*દેજો|ઉઠાડી\s*દો|ઉઠાડજો|યાદ\s*દિલા\s*દેના|याद\s*दिला\s*देना|याद\s*दिलाना|बता\s*देना|बताना|बोलकर\s*उठाना|उठा\s*देना|yaad\s*dila\s*dena|bata\s*dena|uthadi\s*dejo|uthadjo)$/i, '')
+        .replace(/^[\s,.:;\-–—]+|[\s,.:;\-–—]+$/g, '')
+        .trim();
+
+      // Strip again in case both "mare" and "time che" wrapped around the core phrase
+      clean = clean
+        .replace(/^(?:મારે|મને|मुझे|मुझको|mare|mujhe|muje)\s+/i, '')
+        .replace(/\s*(?:નો|ની|નું|ના|का|की|के|को)?\s*(?:ટાઈમ|ટાઇમ|સમય|टाइम|समय|time)$/i, '')
+        .replace(/^[\s,.:;\-–—]+|[\s,.:;\-–—]+$/g, '')
+        .trim();
+
       if (!clean || clean.length < 2) {
+        if (durationMins > 0) return formatDurationFallback(durationMins, lang);
         if (lang === 'gu-IN') return { title: 'અલાર્મ', message: `${f.time} ${f.ampm} નો સમય થઈ ગયો છે.` };
         if (lang === 'en-IN') return { title: 'Voice Alarm', message: `It is ${f.time} ${f.ampm}. Your alarm is ringing.` };
         return { title: 'वॉइस अलार्म', message: `${f.time} ${f.ampm} का समय हो गया है।` };
       }
 
-      // Remove first-person prefixes & filler phrases so note becomes an action/topic
-      clean = clean
-        .replace(/^(?:मुझे|मुझको|मेरे\s*को|मेरा|मेरी|मैं|हमें|हमको|મારે|મને|મારું|મારી|હું|અમારે)\s+/i, '')
-        .replace(/^(?:mujhe|muje|mujhko|mere\s*ko|mera|meri|main|mein|mare|mane|maru|mari|humko|hume)\s+/i, '')
-        .replace(/^(?:i\s+(?:have\s+to|need\s+to|want\s+to|must|got\s+to|am\s+going\s+to)|i'm\s+going\s+to|remind\s+me\s+to|wake\s+me\s+up\s+(?:to|for)|my)\s+/i, '')
-        .replace(/\s*(?:का|की|के|को|નો|નું|ના)?\s*(?:याद\s*दिला\s*देना|याद\s*दिलाना|बता\s*देना|बताना|યાદ\s*અપાવજો|યાદ\s*કરાવજો|yaad\s*dila\s*dena|bata\s*dena)$/i, '')
-        .replace(/^[\s,.:;\-–—]+|[\s,.:;\-–—]+$/g, '')
-        .trim();
-
-      // If user said "jaldi uthna hai bahar jana hai", keep the main task "bahar jana hai"
+      // If user said "jaldi uthna hai bahar jana hai", focus on main task
       const afterWake = clean
         .replace(/^(?:जल्दी\s*)?(?:उठना|जागना)\s*(?:है|हैं)?\s*(?:और|क्योंकि|कि|,)?\s*/i, '')
-        .replace(/^(?:વહેલા\s*)?(?:ઉઠવાનું|જાગવાનું)\s*(?:છે)?\s*(?:અને|કે|,)?\s*/i, '')
+        .replace(/^(?:વહેલા\s*)?(?:ઉઠવાનું|ઉઠવાનો|જાગવાનું)\s*(?:છે)?\s*(?:અને|કે|,)?\s*/i, '')
         .replace(/^(?:jaldi\s*)?(?:uthna|jagna)\s*(?:hai|he|h)?\s*(?:aur|kyuki|ki|,)?\s*/i, '')
         .trim();
       if (afterWake.length >= 3) clean = afterWake;
@@ -2141,10 +2179,10 @@
 
       // 2. GOING SOMEWHERE (bahar, mandir, office, school, market, etc.)
       let goMatch = clean.match(/^(.+?)\s*(?:जाना|जाने|निकलना|निकलने|पहुंचना|पहुँचना)\s*(?:है|हैं|था|होगा)?$/i);
-      if (!goMatch) goMatch = clean.match(/^(.+?)\s*(?:જવાનું|જવું|જવા|નીકળવાનું|પહોંચવાનું)\s*(?:છે|હતું)?$/i);
-      if (!goMatch) goMatch = clean.match(/^(.+?)\s*(?:jana|jaana|nikalna|javanu|javu|nikalvanu)\s*(?:hai|he|h|che|chhe)?$/i);
+      if (!goMatch) goMatch = clean.match(/^(.+?)\s*(?:જવાનો|જવાની|જવાનું|જવાના|જવું|જવા|નીકળવાનો|નીકળવાનું|પહોંચવાનો|પહોંચવાનું)\s*(?:છે|હતું|થશે)?$/i);
+      if (!goMatch) goMatch = clean.match(/^(.+?)\s*(?:jana|jaana|nikalna|javano|javani|javanu|javu|nikalvanu)\s*(?:hai|he|h|che|chhe)?$/i);
       if (goMatch && goMatch[1]) {
-        const place = goMatch[1].replace(/\s*(?:के\s*लिए|पर|में|કો|માં|પર|ke\s*liye|par|me)$/i, '').trim();
+        const place = goMatch[1].replace(/\s*(?:के\s*लिए|पर|में|કો|માં|પર|માટે|ke\s*liye|par|me)$/i, '').trim();
         if (place.length >= 2) {
           if (lang === 'gu-IN') return { title: cap(`${place} જવાનું છે`), message: `તમારો ${place} જવાનો સમય થઈ ગયો છે, તૈયાર થઈ જાઓ.` };
           if (lang === 'en-IN') return { title: cap(`Go to ${place}`), message: `It is time to go to ${place}. Please get ready.` };
@@ -2160,14 +2198,14 @@
       }
 
       // 3. WAKE UP
-      if (/^(?:जल्दी\s*)?(?:उठना|जागना|ઉઠવાનું|જાગવાનું|વહેલા\s*ઉઠવાનું|jaldi\s*uthna|uthna|wake\s*up|get\s*up)/i.test(clean)) {
+      if (/^(?:जल्दी\s*)?(?:उठना|जागना|ઉઠવાનો|ઉઠવાનું|જાગવાનું|વહેલા\s*ઉઠવાનું|jaldi\s*uthna|uthna|wake\s*up|get\s*up)/i.test(clean)) {
         if (lang === 'gu-IN') return { title: 'ઉઠવાનો સમય', message: 'તમારો ઉઠવાનો સમય થઈ ગયો છે, હવે ઉઠી જાઓ.' };
         if (lang === 'en-IN') return { title: 'Wake-Up Alarm', message: 'It is time to wake up. Please get up now.' };
         return { title: 'उठने का समय', message: 'आपके उठने का समय हो गया है, अब उठ जाइए।' };
       }
 
       // 4. CALL / PHONE
-      let callMatch = clean.match(/^(?:(.+?)\s*(?:को|ને|ko|ne)\s*)?(?:कॉल|फोन|फ़ोन|ફોન|કોલ|call|phone)\s*(?:करना|करनी|लगाना|કરવાનો|કરવાની|કરવો|કરવું|karna|karni|karvano)?\s*(?:है|हैं|છે|hai|he|che)?$/i);
+      let callMatch = clean.match(/^(?:(.+?)\s*(?:को|ને|ko|ne)\s*)?(?:कॉल|फोन|फ़ोन|ફોન|કોલ|call|phone)\s*(?:करना|करनी|लगाना|કરવાનો|કરવાની|કરવાનું|કરવો|કરવું|karna|karni|karvano)?\s*(?:है|हैं|છે|hai|he|che)?$/i);
       if (!callMatch) callMatch = clean.match(/^(?:call|phone)\s+(.+)$/i);
       if (callMatch) {
         const who = (callMatch[1] || '').trim();
@@ -2202,7 +2240,7 @@
         return { title: 'चाय का समय', message: 'आपका चाय पीने का समय हो गया है।' };
       }
 
-      if (/(खाना|नाश्ता|लंच|डिनर|જમવાનું|નાસ્તો|ભોજન|\b(?:khana|nashta|lunch|dinner|breakfast|jamvanu)\b)/i.test(clean)) {
+      if (/(खाना|नाश्ता|लंच|डिनर|જમવાનો|જમવાનું|જમવાની|જમવા|નાસ્તો|નાસ્તા|ભોજન|લંચ|ડિનર|\b(?:khana|nashta|lunch|dinner|breakfast|jamvano|jamvanu|jmva|jamva)\b)/i.test(clean)) {
         if (lang === 'gu-IN') return { title: 'જમવાનો સમય', message: 'તમારો જમવાનો સમય થઈ ગયો છે, કૃપા કરીને જમી લો.' };
         if (lang === 'en-IN') return { title: 'Meal Reminder', message: 'It is time for your meal.' };
         return { title: 'खाने का समय', message: 'आपका खाने का समय हो गया है, कृपया खाना खा लीजिए।' };
@@ -2230,13 +2268,14 @@
       // 7. UNIVERSAL GRAMMAR CONVERTER (ANY OTHER CUSTOM TASK)
       if (lang === 'gu-IN') {
         let g = clean
-          .replace(/(?:વાનું|વાની|વાના|વું|વી|વા)\s*(?:છે|હતું)?$/i, 'વાનો')
-          .replace(/\s*(?:છે|હતું)$/i, '')
+          .replace(/(?:વાનું|વાની|વાના|વાનો|વું|વી|વા)\s*(?:છે|હતું|થશે)?$/i, 'વાનો')
+          .replace(/\s*(?:છે|હતું|થશે)$/i, '')
           .trim();
+        const titleTxt = clean.replace(/\s*(?:છે|હતું|થશે)$/i, '').trim();
         const msg = /વાનો$/.test(g)
           ? `તમારો ${g} સમય થઈ ગયો છે.`
           : `તમારો ${g} નો સમય થઈ ગયો છે.`;
-        return { title: cap(clean.replace(/\s*છે$/i, '').trim()), message: msg };
+        return { title: cap(titleTxt), message: msg };
       }
 
       if (lang === 'en-IN') {
@@ -2272,151 +2311,295 @@
       const original = String(rawText || '').trim();
       if (!original) return null;
 
+      // Normalize Gujarati & Devanagari digits to 0-9
       let norm = original
         .replace(/[\u0966-\u096F]/g, d => String(d.charCodeAt(0) - 0x0966))
         .replace(/[\u0AE6-\u0AEF]/g, d => String(d.charCodeAt(0) - 0x0AE6));
       const low = norm.toLowerCase();
 
+      // Detect language accurately
       let lang = selectedLang || 'hi-IN';
       if (/[\u0A80-\u0AFF]/.test(original)) lang = 'gu-IN';
       else if (/[\u0900-\u097F]/.test(original)) lang = 'hi-IN';
-      else if (/\b(savare|saware|bapore|sanje|ratre|vage|vagye|mukjo|muko|javanu)\b/i.test(low)) lang = 'gu-IN';
-      else if (/\b(subah|subha|savere|dopahar|duphr|sham|shaam|raat|baje|bje|rakho|rakh|uthana|mujhe|muje|bahar|jana|dwai|dawai)\b/i.test(low)) lang = 'hi-IN';
-      else if (/^[a-z0-9\s:.,'"?!-]+$/i.test(original)) lang = 'en-IN';
+      else if (/\b(savare|saware|bapore|sanje|ratre|vage|vagye|kalak|mukjo|muko|javanu|javano|jamvano|jmva|mare|pachi)\b/i.test(low)) lang = 'gu-IN';
+      else if (/\b(subah|subha|savere|dopahar|duphr|sham|shaam|raat|baje|bje|ghanta|ghante|baad|rakho|rakh|uthana|mujhe|muje|bahar|jana|dwai|dawai|ka|ki|ke|ko)\b/i.test(low)) lang = 'hi-IN';
+      else if (/\b(set|alarm|wake|remind|morning|afternoon|evening|night|tomorrow|today|hour|hours|minute|minutes|min|mins|for|at|in)\b/i.test(low)) lang = 'en-IN';
 
-      const numWords = {
+      const indicNums = {
         'एक':1,'दो':2,'तीन':3,'चार':4,'पांच':5,'पाँच':5,'छह':6,'छः':6,'छे':6,'सात':7,'आठ':8,'नौ':9,'दस':10,'ग्यारह':11,'बारह':12,
+        'पंद्रह':15,'बीस':20,'पच्चीस':25,'तीस':30,'पैंतीस':35,'चालीस':40,'पैंतालीस':45,'पचास':50,'पचपन':55,
         'એક':1,'બે':2,'ત્રણ':3,'ચાર':4,'પાંચ':5,'છ':6,'સાત':7,'આઠ':8,'નવ':9,'દસ':10,'અગિયાર':11,'બાર':12,
-        'ek':1,'do':2,'be':2,'teen':3,'tran':3,'char':4,'paanch':5,'panch':5,'chhe':6,'che':6,'chah':6,'saat':7,'sat':7,'aath':8,'ath':8,'nau':9,'nav':9,'das':10,'gyarah':11,'agiyar':11,'barah':12,'bar':12,
-        'one':1,'two':2,'three':3,'four':4,'five':5,'six':6,'seven':7,'eight':8,'nine':9,'ten':10,'eleven':11,'twelve':12
+        'પંદર':15,'વીસ':20,'પચ્ચીસ':25,'ત્રીસ':30,'પાંત્રીસ':35,'ચાલીસ':40,'પિસ્તાળીસ':45,'પિસ્તાલીસ':45,'પચાસ':50,'પંચાવન':55
       };
+      const asciiNums = {
+        'ek':1,'do':2,'be':2,'teen':3,'tran':3,'char':4,'paanch':5,'panch':5,'chhe':6,'che':6,'chah':6,'saat':7,'sat':7,'aath':8,'ath':8,'nau':9,'nav':9,'das':10,'gyarah':11,'agiyar':11,'barah':12,'bar':12,
+        'pandrah':15,'pandar':15,'bees':20,'vis':20,'pachis':25,'pachchis':25,'tees':30,'tris':30,'chalis':40,'pachas':50,
+        'one':1,'two':2,'three':3,'four':4,'five':5,'six':6,'seven':7,'eight':8,'nine':9,'ten':10,'eleven':11,'twelve':12,
+        'fifteen':15,'twenty':20,'twenty five':25,'twenty-five':25,'thirty':30,'forty':40,'forty five':45,'forty-five':45,'fifty':50
+      };
+      const allNums = { ...indicNums, ...asciiNums };
 
-      const wordKeys = Object.keys(numWords).sort((a, b) => b.length - a.length).join('|');
-      const numToken = `(\\d{1,2}|${wordKeys})`;
+      const indicHourKeys = Object.keys(indicNums).filter(k => indicNums[k] <= 12).sort((a,b) => b.length - a.length);
+      const asciiHourKeys = Object.keys(asciiNums).filter(k => asciiNums[k] <= 12).sort((a,b) => b.length - a.length);
+      const indicAllKeys  = Object.keys(indicNums).sort((a,b) => b.length - a.length);
+      const asciiAllKeys  = Object.keys(asciiNums).sort((a,b) => b.length - a.length);
+
+      const hourToken = `(\\b\\d{1,2}\\b|${indicHourKeys.map(escapeRe).join('|')}|\\b(?:${asciiHourKeys.map(escapeRe).join('|')})\\b)`;
+      const numToken  = `(\\b\\d{1,3}\\b|${indicAllKeys.map(escapeRe).join('|')}|\\b(?:${asciiAllKeys.map(escapeRe).join('|')})\\b)`;
 
       function toNum(tok) {
         if (!tok) return null;
-        const n = parseInt(tok, 10);
+        const t = String(tok).trim();
+        const n = parseInt(t, 10);
         if (!isNaN(n)) return n;
-        return numWords[tok.toLowerCase()] ?? numWords[tok] ?? null;
+        return allNums[t] ?? allNums[t.toLowerCase()] ?? null;
       }
 
-      let period = null;
-      if (/\b(a\.?\s*m\.?)\b/i.test(low)) period = 'am';
-      else if (/\b(p\.?\s*m\.?)\b/i.test(low)) period = 'pm';
-      else if (/(सुबह|सवेरे|भोर|प्रात|સવારે|સવાર|વહેલી|\b(subah|subha|savere|svere|savare|saware|savar|morning|dawn)\b)/i.test(norm)) period = 'morning';
-      else if (/(दोपहर|दुपहर|બપોરે|બપોર|\b(dopahar|dupahar|duphr|duphar|bapore|bapor|afternoon|noon)\b)/i.test(norm)) period = 'afternoon';
-      else if (/(शाम|सांझ|સાંજે|સાંજ|\b(sham|shaam|sanjh|sanje|sanj|evening)\b)/i.test(norm)) period = 'evening';
-      else if (/(रात|रात्रि|રાત્રે|રાતે|રાત|\b(raat|rat|ratri|ratre|rate|night|midnight|tonight)\b)/i.test(norm)) period = 'night';
+      let hour24 = null, minute = 0, durationMins = 0;
+      const matchedTimeChunks = [];
 
-      let hour = null, minute = 0;
+      // ========================================================
+      // PHASE 1: RELATIVE / DURATION ALARMS (10 min, 30 min, 5 hour, 1 કલાક, અડધો કલાક)
+      // ========================================================
+      const hasExplicitClock = /(?:વાગીને|વાગી\s*ને|વાગે|વાગ્યે|વાગ્યા|કલાકે|बजकर|बजके|बजे|\b(?:baje|bje|bajkar|vage|vagye|o'?clock|a\.?\s*m\.?|p\.?\s*m\.?)\b|\b\d{1,2}\s*[:.]\s*\d{2}\b)/i.test(norm);
 
-      if (/(डेढ़|દોઢ|\b(dedh|dodh)\b)/i.test(norm)) {
-        hour = 1; minute = 30;
-      } else if (/(ढाई|અઢી|\b(dhai|adhi)\b)/i.test(norm)) {
-        hour = 2; minute = 30;
-      } else {
-        const reHalf = new RegExp(`(?:साढ़े|साढे|સાડા|sadhe|saadhe|sada|half\\s+past)\\s*${numToken}`, 'i');
-        const reQPast = new RegExp(`(?:सवा|સવા|sava|sawa|quarter\\s+past)\\s*${numToken}`, 'i');
-        const reQTo = new RegExp(`(?:पौने|પોણા|paune|pona|quarter\\s+to)\\s*${numToken}`, 'i');
+      if (!hasExplicitClock) {
+        let addH = 0, addM = 0;
+
+        // Special half/quarter/dedh/adhi hour phrases
+        const specialDur = [
+          [/(?:અડધો|અડધા|आधा|आधे|\b(?:aadha|aadhe|adha|adho|half\s+(?:an\s+)?)\b)\s*(?:કલાક|घंटा|घंटे|ghanta|ghante|kalak|hour|hours|hr|hrs)/i, 30],
+          [/(?:પોણો|પોણા|पौना|पौने|\b(?:pauna|pono|pona)\b)\s*(?:કલાક|घंटा|घंटे|ghanta|ghante|kalak)/i, 45],
+          [/(?:સવા|सवा|\b(?:sava|sawa)\b)\s*(?:કલાક|घंटा|घंटे|ghanta|ghante|kalak)/i, 75],
+          [/(?:દોઢ|डेढ़|\b(?:dedh|dodh)\b)\s*(?:કલાક|घंटा|घंटे|ghanta|ghante|kalak)/i, 90],
+          [/(?:અઢી|ढाई|\b(?:dhai|adhi)\b)\s*(?:કલાક|घंटा|घंटे|ghanta|ghante|kalak)/i, 150]
+        ];
+        for (const [re, minsVal] of specialDur) {
+          const m = norm.match(re);
+          if (m) {
+            addM += minsVal;
+            matchedTimeChunks.push(m[0]);
+            break;
+          }
+        }
+
+        // Standard hours: "5 hour", "5 hours", "5 કલાક", "5 घंटे", "2 ghanta"
+        const reDurH = new RegExp(`${numToken}\\s*(?:કલાક|કલાકો|घंटा|घंटे|घंटों|\\b(?:kalak|ghanta|ghante|ghanto|hour|hours|hr|hrs)\\b)`, 'i');
+        const mDurH = norm.match(reDurH);
+        if (mDurH) {
+          const hVal = toNum(mDurH[1]);
+          if (hVal !== null && hVal > 0 && hVal <= 24) {
+            addH += hVal;
+            matchedTimeChunks.push(mDurH[0]);
+          }
+        }
+
+        // Standard minutes: "10 min", "30 minutes", "10 મિનિટ", "30 मिनट", "દસ મિનિટ"
+        const reDurM = new RegExp(`${numToken}\\s*(?:મિનિટે|મિનિટ|મિનિટો|मिनट|मिनटों|\\b(?:minit|minits|minute|minutes|min|mins)\\b)`, 'i');
+        const mDurM = norm.match(reDurM);
+        if (mDurM) {
+          const mVal = toNum(mDurM[1]);
+          if (mVal !== null && mVal > 0 && mVal <= 720) {
+            addM += mVal;
+            matchedTimeChunks.push(mDurM[0]);
+          }
+        }
+
+        const total = Math.round(addH * 60 + addM);
+        if (total > 0 && total <= 1440) {
+          durationMins = total;
+          const target = new Date(Date.now() + total * 60000);
+          hour24 = target.getHours();
+          minute = target.getMinutes();
+        }
+      }
+
+      // ========================================================
+      // PHASE 2: ABSOLUTE CLOCK TIME (8 43, 9 10, 9 ને 10, 8:25, સાડા 7, 7 વાગે)
+      // ========================================================
+      if (hour24 === null) {
+        let period = null;
+        if (/\b(a\.?\s*m\.?)\b/i.test(low)) period = 'am';
+        else if (/\b(p\.?\s*m\.?)\b/i.test(low)) period = 'pm';
+        else if (/(सुबह|सवेरे|भोर|प्रात|સવારે|સવારના|સવારનું|સવારનો|સવાર|વહેલી|વહેલા|\b(subah|subha|savere|svere|savare|saware|savar|morning|dawn)\b)/i.test(norm)) period = 'morning';
+        else if (/(दोपहर|दुपहर|બપોરે|બપોરના|બપોરનું|બપોરનો|બપોર|\b(dopahar|dupahar|duphr|duphar|bapore|bapor|afternoon|noon)\b)/i.test(norm)) period = 'afternoon';
+        else if (/(शाम|सांझ|સાંજે|સાંજના|સાંજનું|સાંજનો|સાંજ|\b(sham|shaam|sanjh|sanje|sanj|evening)\b)/i.test(norm)) period = 'evening';
+        else if (/(रात|रात्रि|રાત્રે|રાતે|રાતના|રાતનું|રાતનો|રાત|\b(raat|rat|ratri|ratre|rate|night|midnight|tonight)\b)/i.test(norm)) period = 'night';
+
+        let hour = null;
+
+        // 2a. Indian fractional hours (dedh, dhai, sadhe, sava, paune)
         let m;
-        if ((m = norm.match(reHalf))) {
-          hour = toNum(m[1]); minute = 30;
-        } else if ((m = norm.match(reQPast))) {
-          hour = toNum(m[1]); minute = 15;
-        } else if ((m = norm.match(reQTo))) {
-          const n = toNum(m[1]);
-          if (n !== null) { hour = n === 1 ? 12 : n - 1; minute = 45; }
+        if ((m = norm.match(/(?:डेढ़|દોઢ|\b(?:dedh|dodh)\b)/i))) {
+          hour = 1; minute = 30; matchedTimeChunks.push(m[0]);
+        } else if ((m = norm.match(/(?:ढाई|અઢી|\b(?:dhai|adhi)\b)/i))) {
+          hour = 2; minute = 30; matchedTimeChunks.push(m[0]);
+        } else {
+          const reHalf  = new RegExp(`(?:साढ़े|साढे|સાડા|\\b(?:sadhe|saadhe|sada|half\\s+past)\\b)\\s*${hourToken}`, 'i');
+          const reQPast = new RegExp(`(?:सवा|સવા|\\b(?:sava|sawa|quarter\\s+past)\\b)\\s*${hourToken}`, 'i');
+          const reQTo   = new RegExp(`(?:पौने|પોણા|\\b(?:paune|pona|quarter\\s+to)\\b)\\s*${hourToken}`, 'i');
+          if ((m = norm.match(reHalf))) {
+            hour = toNum(m[1]); minute = 30; matchedTimeChunks.push(m[0]);
+          } else if ((m = norm.match(reQPast))) {
+            hour = toNum(m[1]); minute = 15; matchedTimeChunks.push(m[0]);
+          } else if ((m = norm.match(reQTo))) {
+            const n = toNum(m[1]);
+            if (n !== null) { hour = n === 1 ? 12 : n - 1; minute = 45; matchedTimeChunks.push(m[0]); }
+          }
         }
-      }
 
-      if (hour === null) {
-        const m = norm.match(/\b(\d{1,2})\s*[:.]\s*(\d{2})\b/);
-        if (m) {
-          const h = parseInt(m[1], 10), mn = parseInt(m[2], 10);
-          if (h >= 0 && h <= 23 && mn >= 0 && mn <= 59) { hour = h; minute = mn; }
-        }
-      }
-
-      if (hour === null) {
-        const reUnit = new RegExp(`${numToken}\\s*(?:बजे|बजकर|वागे|वाग्ये|વાગે|વાગ્યે|વાગ્યાનું|વાગ્યાનો|વાગ્યાની|વાગ્યા|baje|bje|vage|vagye|o'?clock|a\\.?m\\.?|p\\.?m\\.?)`, 'i');
-        const m = norm.match(reUnit);
-        if (m) {
-          const h = toNum(m[1]);
-          if (h !== null && h >= 0 && h <= 23) {
-            hour = h;
-            const after = norm.slice(m.index + m[0].length);
-            const mMin = after.match(/^\s*(\d{1,2})\s*(?:मिनट|મિનિટ|min|minute)?/i);
-            if (mMin) {
-              const mn = parseInt(mMin[1], 10);
-              if (mn >= 0 && mn <= 59) minute = mn;
+        // 2b. Colon / dot time: "8:43", "9.10", "20:30"
+        if (hour === null) {
+          m = norm.match(/\b(\d{1,2})\s*[:.]\s*(\d{2})\b/);
+          if (m) {
+            const h = parseInt(m[1], 10), mn = parseInt(m[2], 10);
+            if (h >= 0 && h <= 23 && mn >= 0 && mn <= 59) {
+              hour = h; minute = mn; matchedTimeChunks.push(m[0]);
             }
           }
         }
-      }
 
-      if (hour === null) {
-        const m = norm.match(/\b(\d{1,2})\b/);
-        if (m) {
-          const h = parseInt(m[1], 10);
-          if (h >= 0 && h <= 23) hour = h;
+        // 2c. Gujarati / Hindi spoken H + connector + M: "9 ને 10", "8 વાગીને 43 મિનિટે", "7 बजकर 20 मिनट", "9 વાગે 15"
+        if (hour === null) {
+          const reHM = new RegExp(
+            `${hourToken}\\s*(?:વાગીને|વાગી\\s*ને|વાગે|વાગ્યે|વાગ્યા|ને|बजकर|बजके|बजे|\\b(?:baje|bje|bajkar|bajke|vage|vagye|vagine|ne)\\b)\\s*${numToken}(?:\\s*(?:મિનિટે|મિનિટ|मिनट|\\b(?:minit|min|mins|minute|minutes)\\b))?`,
+            'i'
+          );
+          m = norm.match(reHM);
+          if (m) {
+            const h = toNum(m[1]), mn = toNum(m[2]);
+            if (h !== null && h >= 0 && h <= 23 && mn !== null && mn >= 0 && mn <= 59) {
+              hour = h; minute = mn; matchedTimeChunks.push(m[0]);
+            }
+          }
         }
-      }
 
-      if (hour === null || hour < 0 || hour > 23) return null;
+        // 2d. Space-separated H MM (VERY COMMON in Gujarati/Hindi STT: "8 43 એ", "9 10 નો", "7 30")
+        if (hour === null) {
+          m = norm.match(/\b(\d{1,2})\s+(\d{2})\b/);
+          if (m) {
+            const h = parseInt(m[1], 10), mn = parseInt(m[2], 10);
+            if (h >= 0 && h <= 23 && mn >= 0 && mn <= 59) {
+              hour = h; minute = mn; matchedTimeChunks.push(m[0]);
+            }
+          }
+        }
 
-      let hour24 = hour;
-      if (hour <= 12) {
-        if (period === 'am' || period === 'morning') {
-          hour24 = (hour === 12) ? 0 : hour;
-        } else if (period === 'pm' || period === 'afternoon' || period === 'evening') {
-          hour24 = (hour === 12) ? 12 : hour + 12;
-        } else if (period === 'night') {
-          if (hour === 12) hour24 = 0;
-          else if (hour >= 1 && hour <= 4) hour24 = hour;
-          else hour24 = hour + 12;
-        } else {
-          const now = new Date();
-          const nowM = now.getHours() * 60 + now.getMinutes();
-          const candAM = (hour === 12 ? 0 : hour) * 60 + minute;
-          const candPM = (hour === 12 ? 12 : hour + 12) * 60 + minute;
-          const diffAM = (candAM - nowM + 1440) % 1440 || 1440;
-          const diffPM = (candPM - nowM + 1440) % 1440 || 1440;
-          hour24 = diffAM <= diffPM ? (hour === 12 ? 0 : hour) : (hour === 12 ? 12 : hour + 12);
+        // 2e. Space-separated H M with single-digit minute followed by time marker: "9 5 એ", "9 5 નો"
+        if (hour === null) {
+          m = norm.match(/\b(\d{1,2})\s+(\d)\s*(?:એ|નો|ની|નું|ના|વાગે|વાગ્યે|बजे|\b(?:baje|vage|a\.?m\.?|p\.?m\.?)\b)/i);
+          if (m) {
+            const h = parseInt(m[1], 10), mn = parseInt(m[2], 10);
+            if (h >= 0 && h <= 23 && mn >= 0 && mn <= 9) {
+              hour = h; minute = mn; matchedTimeChunks.push(m[0]);
+            }
+          }
+        }
+
+        // 2f. Hour with explicit time unit: "7 વાગે", "8 બજે", "7 AM", "9 નો", "8 એ"
+        if (hour === null) {
+          const reUnit = new RegExp(
+            `${hourToken}\\s*(?:વાગે|વાગ્યે|વાગ્યાનું|વાગ્યાનો|વાગ્યાની|વાગ્યાના|વાગ્યાએ|વાગ્યા|કલાકે|बजे|बजकर|\\b(?:baje|bje|vage|vagye|o'?clock|a\\.?\\s*m\\.?|p\\.?\\s*m\\.?)\\b|એ|નો|ની|નું|ના|को|का)`,
+            'i'
+          );
+          m = norm.match(reUnit);
+          if (m) {
+            const h = toNum(m[1]);
+            if (h !== null && h >= 0 && h <= 23) {
+              hour = h; minute = 0; matchedTimeChunks.push(m[0]);
+            }
+          }
+        }
+
+        // 2g. Compact 3-4 digit time (e.g. "843" or "1030")
+        if (hour === null) {
+          m = norm.match(/\b([1-9]|[12]\d)([0-5]\d)\b/);
+          if (m) {
+            const h = parseInt(m[1], 10), mn = parseInt(m[2], 10);
+            if (h >= 1 && h <= 23 && mn >= 0 && mn <= 59) {
+              hour = h; minute = mn; matchedTimeChunks.push(m[0]);
+            }
+          }
+        }
+
+        // 2h. Fallback standalone hour number
+        if (hour === null) {
+          const reAnyH = new RegExp(hourToken, 'i');
+          m = norm.match(reAnyH);
+          if (m) {
+            const h = toNum(m[1]);
+            if (h !== null && h >= 0 && h <= 23) {
+              hour = h; minute = 0; matchedTimeChunks.push(m[0]);
+            }
+          }
+        }
+
+        if (hour === null || hour < 0 || hour > 23) return null;
+
+        // Resolve AM / PM smartly
+        hour24 = hour;
+        if (hour <= 12) {
+          if (period === 'am' || period === 'morning') {
+            hour24 = (hour === 12) ? 0 : hour;
+          } else if (period === 'pm' || period === 'afternoon' || period === 'evening') {
+            hour24 = (hour === 12) ? 12 : hour + 12;
+          } else if (period === 'night') {
+            if (hour === 12) hour24 = 0;
+            else if (hour >= 1 && hour <= 4) hour24 = hour;
+            else hour24 = hour + 12;
+          } else {
+            const now = new Date();
+            const nowM = now.getHours() * 60 + now.getMinutes();
+            const candAM = (hour === 12 ? 0 : hour) * 60 + minute;
+            const candPM = (hour === 12 ? 12 : hour + 12) * 60 + minute;
+            const diffAM = (candAM - nowM + 1440) % 1440 || 1440;
+            const diffPM = (candPM - nowM + 1440) % 1440 || 1440;
+            hour24 = diffAM <= diffPM ? (hour === 12 ? 0 : hour) : (hour === 12 ? 12 : hour + 12);
+          }
         }
       }
 
       const isDaily = /(रोजाना|रोज़|रोज|हर\s*दिन|દરરોજ|રોજ|\b(daily|everyday|every\s*day|roz|roj)\b)/i.test(norm);
       const days = isDaily ? [0,1,2,3,4,5,6] : [];
 
+      // ========================================================
+      // PHASE 3: CLEAN NOTE EXTRACTION
+      // ========================================================
       let note = norm;
-      note = note.replace(
-        /^.*?(?:अलार्म|अलारम|અલાર્મ|alarm|arlm)\s*(?:रख\s*देना|लगा\s*देना|सेट\s*कर\s*देना|रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो|सेट\s*करो|रखो|लगाओ|रखना\s*है|મૂકી\s*દેજો|મૂકી\s*દો|મૂકવું\s*છે|મૂકજો|મૂકો|રાખજો|રાખો|સેટ\s*કરો|rakh\s*dena|laga\s*dena|rakh\s*do|laga\s*do|set\s*kar\s*do|set\s*karo|rakho|lagao|mukjo|muko|set)?\s*(?:कि|की|के|और|અને|that|to|for|ki)?\s*/i,
-        match => {
-          const rest = norm.slice(match.length).trim();
-          return rest.length >= 3 ? '' : match;
-        }
-      );
 
+      // Remove exact matched time/duration chunks + immediate postpositions ("8 43 એ", "9 10 નો", "10 મિનિટ પછી")
+      matchedTimeChunks.forEach(chunk => {
+        if (!chunk) return;
+        const reChunk = new RegExp(
+          escapeRe(chunk) + '(?:\\s*(?:એ|નો|ની|નું|ના|ને|પછી|બાદ|માં|માટે|કો|को|का|की|के|पर|में|बाद|\\b(?:ka|ki|ke|ko|no|ni|nu|na|ne|baad|pachi|ma|after|later|from\\s+now|at|in|for|a\\.?m\\.?|p\\.?m\\.?)\\b))?',
+          'i'
+        );
+        note = note.replace(reChunk, ' ');
+      });
+
+      // Remove alarm command phrases & time-of-day words in Gujarati, Hindi & English
       const stripPatterns = [
-        /(?:साढ़े|साढे|સાડા|सवा|સવા|पौने|પોણા|half\s+past|quarter\s+past|quarter\s+to)\s*\S+/gi,
-        /(?:डेढ़|ढाई|દોઢ|અઢી|\b(?:dedh|dhai|dodh|adhi)\b)/gi,
-        /\b\d{1,2}\s*[:.]\s*\d{2}\b/g,
-        new RegExp(`${numToken}\\s*(?:बजे|बजकर|वागे|वाग्ये|વાગે|વાગ્યે|વાગ્યાનું|વાગ્યાનો|વાગ્યાની|વાગ્યા|baje|bje|vage|vagye|o'?clock|a\\.?m\\.?|p\\.?m\\.?)`, 'gi'),
-        /(?:बजे|बजकर|वागे|वाग्ये|વાગે|વાગ્યે|વાગ્યાનું|વાગ્યાનો|વાગ્યાની|વાગ્યા|\b(?:baje|bje|vage|vagye)\b)/gi,
-        /(?:बोलकर\s*उठाना|बोल\s*कर\s*उठाना|कहकर\s*उठाना|बोल\s*के\s*उठाना|બોલીને\s*ઉઠાડજો|બોલીને\s*ઉઠાડવું|bolkar\s*uthana|bol\s*kar\s*uthana)/gi,
-        /(?:अलार्म|अलारम|અલાર્મ|\b(?:alarm|arlm)\b)\s*(?:रख\s*देना|लगा\s*देना|सेट\s*कर\s*देना|रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो|सेट\s*करो|रखो|लगाओ|મૂકી\s*દેજો|મૂકી\s*દો|મૂકવું\s*છે|મૂકજો|મૂકો|રાખો|સેટ\s*કરો|rakh\s*dena|laga\s*dena|rakh\s*do|laga\s*do|set\s*kar\s*do|set\s*karo|rakho|mukjo)?/gi,
-        /\b(?:set\s+an?\s+alarm|set\s+alarm|wake\s+me\s+up|remind\s+me|tomorrow|today|daily|everyday|every\s+day|morning|afternoon|evening|night|a\.?m\.?|p\.?m\.?|at|for)\b/gi,
-        /(?:कल|आज|रोजाना|रोज़|रोज|सुबह|सवेरे|दोपहर|शाम|रात|रात्रि|કાલે|આજે|દરરોજ|રોજ|સવારે|બપોરે|સાંજે|રાત્રે|રાતે)\s*(?:का|की|के|को|નો|નું|ના)?/gi,
-        /\b(?:kal|aaj|subah|subha|savere|savare|dopahar|bapore|sham|shaam|sanje|raat|rate|ratre|ka|ki|ke|ko|no|nu)\b/gi
+        /(?:અલાર્મ|એલાર્મ|અલારમ|अलार्म|अलारम|\b(?:alarm|arlm)\b)\s*(?:રાખી\s*દેજો|રાખી\s*દો|મૂકી\s*દેજો|મૂકી\s*દો|લગાવી\s*દેજો|લગાવી\s*દો|સેટ\s*કરી\s*દેજો|સેટ\s*કરી\s*દો|સેટ\s*કરજો|સેટ\s*કરો|મૂકવું\s*છે|રાખવું\s*છે|મૂકજો|મૂકો|રાખજો|રાખો|લગાવજો|रख\s*देना|लगा\s*देना|सेट\s*कर\s*देना|रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो|सेट\s*करो|रखना\s*है|रखो|लगाओ|rakh\s*dena|laga\s*dena|rakh\s*do|laga\s*do|set\s*kar\s*do|set\s*karo|rakho|mukjo|muko|set)?/gi,
+        /(?:રાખી\s*દેજો|રાખી\s*દો|મૂકી\s*દેજો|મૂકી\s*દો|લગાવી\s*દેજો|સેટ\s*કરી\s*દો|સેટ\s*કરજો|रख\s*देना|लगा\s*देना|रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो)/gi,
+        /(?:કાલે|આજે|દરરોજ|રોજ|સવારે|સવારના|સવારનું|સવારનો|બપોરે|બપોરના|સાંજે|સાંજના|રાત્રે|રાતે|રાતના|कल|आज|रोजाना|रोज़|रोज|सुबह|सवेरे|दोपहर|शाम|रात|रात्रि)\s*(?:નો|ની|નું|ના|એ|का|की|के|को)?/gi,
+        /\b(?:set\s+an?\s+alarm|set\s+alarm|wake\s+me\s+up|remind\s+me|tomorrow|today|daily|everyday|every\s*day|morning|afternoon|evening|night|a\.?\s*m\.?|p\.?\s*m\.?|after|later|in\s+about)\b/gi,
+        /\b(?:kal|aaj|subah|subha|savere|savare|dopahar|bapore|sham|shaam|sanje|raat|rate|ratre|rakh\s*dena|rakh\s*do|laga\s*do|rakho|mukjo|muko)\b/gi
       ];
       stripPatterns.forEach(re => { note = note.replace(re, ' '); });
-      note = note.replace(/^[\s,.:;\-–—]+|[\s,.:;\-–—]+$/g, '').replace(/\s{2,}/g, ' ').trim();
-      note = note.replace(/^(?:का|की|के|को|करो|दो|નો|નું|ના|અને|aur|and|to|for)\s+/i, '').trim();
-      note = note.replace(/\s+(?:का|की|के|को|रख\s*देना|लगा\s*देना|रख\s*दो|लगा\s*दो|rakh\s*dena|rakh\s*do|laga\s*do|mukjo|muko)$/i, '').trim();
+
+      note = note
+        .replace(/^[\s,.:;\-–—]+|[\s,.:;\-–—]+$/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+
+      // Remove stray leading/trailing particles
+      note = note
+        .replace(/^(?:એ|નો|ની|નું|ના|ને|પછી|માં|માટે|અને|का|की|के|को|पर|में|बाद|और|कि|\b(?:ka|ki|ke|ko|no|ni|nu|na|ne|baad|pachi|aur|and|to|for|at|in|on)\b)\s+/i, '')
+        .replace(/\s+(?:એ|નો|ની|નું|ના|ને|પછી|માટે|का|की|के|को|बाद|\b(?:ka|ki|ke|ko|no|ni|nu|na|baad|pachi|for|to)\b)$/i, '')
+        .trim();
 
       const f = fmt12(hour24, minute);
-      const smart = formatSmartReminder(note, lang, f);
+      const smart = formatSmartReminder(note, lang, f, durationMins);
 
       return { hour24, minute, days, title: smart.title, lang, message: smart.message };
     }
@@ -3001,9 +3184,9 @@
       btn.classList.add('listening');
       try {
         const promptMap = {
-          'hi-IN': 'Samay aur note bolein (jaise: Subah 7 baje bahar jana hai)',
-          'gu-IN': 'Samay ane note bolo (jem ke: Savare 7 vage bahar javanu che)',
-          'en-IN': 'Speak time & note (e.g. 7 AM tomorrow go out)'
+          'hi-IN': 'Samay ya duration bolein (jaise: 8:45 bahar jana hai / 10 min ka alarm)',
+          'gu-IN': 'Samay ke minit bolo (jem ke: 9 10 jamvano time / 10 minit no alarm)',
+          'en-IN': 'Speak time or duration (e.g. 7:30 AM gym / 10 min alarm)'
         };
         const spoken = await SpeechBridge.listen(state.voiceLang, promptMap[state.voiceLang] || promptMap['hi-IN']);
         if (!spoken) return;
