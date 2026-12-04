@@ -1,0 +1,46 @@
+name: Build SunoAlarm Full-Screen APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Prepare Web Assets & Capacitor Config
+        run: |
+          mkdir -p www
+          if [ -f index.html ] && [ ! -f www/index.html ]; then cp index.html www/index.html; fi
+          printf '{"appId":"com.sunoalarm.app","appName":"SunoAlarm","webDir":"www"}' > capacitor.config.json
+
+      - name: Install Capacitor & Inject Native Full-Screen Alarm
+        run: |
+          npm install
+          npx cap add android
+          node setup-native.js
+          npx cap sync android
+
+      - name: Compile Android APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload Downloadable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SunoAlarm-FullScreen-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
