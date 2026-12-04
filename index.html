@@ -2066,7 +2066,7 @@
     })();
 
     /* ============================================================
-       4. APP STATE, FINISHES & VOICE ALARM PARSER
+       4. APP STATE, FINISHES & SMART VOICE ALARM PARSER
        ============================================================ */
     const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     const FINISH_ORDER = ['titanium', 'brass', 'ceramic'];
@@ -2105,6 +2105,169 @@
       { id: 'rt_3', title: 'Night Meditation', lang: 'gu-IN', sound: 'zen', message: 'દસ મિનિટ શાંતિથી ઊંડા શ્વાસ લો અને મનને શાંત કરો.' }
     ];
 
+    function formatSmartReminder(rawNote, lang, f) {
+      let clean = String(rawNote || '').trim();
+      if (!clean || clean.length < 2) {
+        if (lang === 'gu-IN') return { title: 'અલાર્મ', message: `${f.time} ${f.ampm} નો સમય થઈ ગયો છે.` };
+        if (lang === 'en-IN') return { title: 'Voice Alarm', message: `It is ${f.time} ${f.ampm}. Your alarm is ringing.` };
+        return { title: 'वॉइस अलार्म', message: `${f.time} ${f.ampm} का समय हो गया है।` };
+      }
+
+      // Remove first-person prefixes & filler phrases so note becomes an action/topic
+      clean = clean
+        .replace(/^(?:मुझे|मुझको|मेरे\s*को|मेरा|मेरी|मैं|हमें|हमको|મારે|મને|મારું|મારી|હું|અમારે)\s+/i, '')
+        .replace(/^(?:mujhe|muje|mujhko|mere\s*ko|mera|meri|main|mein|mare|mane|maru|mari|humko|hume)\s+/i, '')
+        .replace(/^(?:i\s+(?:have\s+to|need\s+to|want\s+to|must|got\s+to|am\s+going\s+to)|i'm\s+going\s+to|remind\s+me\s+to|wake\s+me\s+up\s+(?:to|for)|my)\s+/i, '')
+        .replace(/\s*(?:का|की|के|को|નો|નું|ના)?\s*(?:याद\s*दिला\s*देना|याद\s*दिलाना|बता\s*देना|बताना|યાદ\s*અપાવજો|યાદ\s*કરાવજો|yaad\s*dila\s*dena|bata\s*dena)$/i, '')
+        .replace(/^[\s,.:;\-–—]+|[\s,.:;\-–—]+$/g, '')
+        .trim();
+
+      // If user said "jaldi uthna hai bahar jana hai", keep the main task "bahar jana hai"
+      const afterWake = clean
+        .replace(/^(?:जल्दी\s*)?(?:उठना|जागना)\s*(?:है|हैं)?\s*(?:और|क्योंकि|कि|,)?\s*/i, '')
+        .replace(/^(?:વહેલા\s*)?(?:ઉઠવાનું|જાગવાનું)\s*(?:છે)?\s*(?:અને|કે|,)?\s*/i, '')
+        .replace(/^(?:jaldi\s*)?(?:uthna|jagna)\s*(?:hai|he|h)?\s*(?:aur|kyuki|ki|,)?\s*/i, '')
+        .trim();
+      if (afterWake.length >= 3) clean = afterWake;
+
+      const cap = s => s.length > 26 ? s.slice(0, 26).trim() + '…' : s;
+
+      // 1. MEDICINE / DAWAI
+      if (/(दवाई|दवाइयां|दवा|गोली|मेडिसिन|દવાઈ|દવા|ગોળી|મેડિસિન|\b(?:dawai|dwai|dava|davai|goli|medicine|medicines|tablet|tablets|pill|pills)\b)/i.test(clean)) {
+        if (lang === 'gu-IN') return { title: 'દવા રિમાઇન્ડર', message: 'તમારો દવા લેવાનો સમય થઈ ગયો છે, કૃપા કરીને દવા લઈ લો.' };
+        if (lang === 'en-IN') return { title: 'Medicine Reminder', message: 'It is time for your medicine. Please take your medicine now.' };
+        return { title: 'दवाई रिमाइंडर', message: 'आपका दवाई लेने का समय हो गया है, कृपया दवाई खा लीजिए।' };
+      }
+
+      // 2. GOING SOMEWHERE (bahar, mandir, office, school, market, etc.)
+      let goMatch = clean.match(/^(.+?)\s*(?:जाना|जाने|निकलना|निकलने|पहुंचना|पहुँचना)\s*(?:है|हैं|था|होगा)?$/i);
+      if (!goMatch) goMatch = clean.match(/^(.+?)\s*(?:જવાનું|જવું|જવા|નીકળવાનું|પહોંચવાનું)\s*(?:છે|હતું)?$/i);
+      if (!goMatch) goMatch = clean.match(/^(.+?)\s*(?:jana|jaana|nikalna|javanu|javu|nikalvanu)\s*(?:hai|he|h|che|chhe)?$/i);
+      if (goMatch && goMatch[1]) {
+        const place = goMatch[1].replace(/\s*(?:के\s*लिए|पर|में|કો|માં|પર|ke\s*liye|par|me)$/i, '').trim();
+        if (place.length >= 2) {
+          if (lang === 'gu-IN') return { title: cap(`${place} જવાનું છે`), message: `તમારો ${place} જવાનો સમય થઈ ગયો છે, તૈયાર થઈ જાઓ.` };
+          if (lang === 'en-IN') return { title: cap(`Go to ${place}`), message: `It is time to go to ${place}. Please get ready.` };
+          return { title: cap(`${place} जाना है`), message: `आपका ${place} जाने का समय हो गया है, तैयार हो जाइए।` };
+        }
+      }
+
+      let enGo = clean.match(/^(?:go|going|leave|leaving|head)\s+(?:to\s+|for\s+)?(.+)$/i);
+      if (enGo && enGo[1] && lang === 'en-IN') {
+        const dest = enGo[1].replace(/^the\s+/i, '').trim();
+        const phrase = /^(?:out|outside|home|back)$/i.test(dest) ? `go ${dest}` : `go to ${dest}`;
+        return { title: cap(`Go ${dest}`), message: `It is time to ${phrase}. Please get ready.` };
+      }
+
+      // 3. WAKE UP
+      if (/^(?:जल्दी\s*)?(?:उठना|जागना|ઉઠવાનું|જાગવાનું|વહેલા\s*ઉઠવાનું|jaldi\s*uthna|uthna|wake\s*up|get\s*up)/i.test(clean)) {
+        if (lang === 'gu-IN') return { title: 'ઉઠવાનો સમય', message: 'તમારો ઉઠવાનો સમય થઈ ગયો છે, હવે ઉઠી જાઓ.' };
+        if (lang === 'en-IN') return { title: 'Wake-Up Alarm', message: 'It is time to wake up. Please get up now.' };
+        return { title: 'उठने का समय', message: 'आपके उठने का समय हो गया है, अब उठ जाइए।' };
+      }
+
+      // 4. CALL / PHONE
+      let callMatch = clean.match(/^(?:(.+?)\s*(?:को|ને|ko|ne)\s*)?(?:कॉल|फोन|फ़ोन|ફોન|કોલ|call|phone)\s*(?:करना|करनी|लगाना|કરવાનો|કરવાની|કરવો|કરવું|karna|karni|karvano)?\s*(?:है|हैं|છે|hai|he|che)?$/i);
+      if (!callMatch) callMatch = clean.match(/^(?:call|phone)\s+(.+)$/i);
+      if (callMatch) {
+        const who = (callMatch[1] || '').trim();
+        if (lang === 'gu-IN') {
+          return {
+            title: cap(who ? `${who} ને ફોન` : 'ફોન રિમાઇન્ડર'),
+            message: who ? `તમારો ${who} ને ફોન કરવાનો સમય થઈ ગયો છે.` : 'તમારો ફોન કરવાનો સમય થઈ ગયો છે.'
+          };
+        }
+        if (lang === 'en-IN') {
+          return {
+            title: cap(who ? `Call ${who}` : 'Call Reminder'),
+            message: who ? `It is time to call ${who}.` : 'It is time to make your phone call.'
+          };
+        }
+        return {
+          title: cap(who ? `${who} को कॉल` : 'कॉल रिमाइंडर'),
+          message: who ? `आपका ${who} को कॉल करने का समय हो गया है।` : 'आपका कॉल करने का समय हो गया है।'
+        };
+      }
+
+      // 5. WATER / TEA / FOOD
+      if (/(पानी\s*पी|પાણી\s*પી|\b(?:drink\s*water|pani\s*pina|paani\s*pina)\b)/i.test(clean)) {
+        if (lang === 'gu-IN') return { title: 'પાણી રિમાઇન્ડર', message: 'તમારો પાણી પીવાનો સમય થઈ ગયો છે, પાણી પી લો.' };
+        if (lang === 'en-IN') return { title: 'Water Reminder', message: 'It is time to drink water. Stay hydrated.' };
+        return { title: 'पानी रिमाइंडर', message: 'आपका पानी पीने का समय हो गया है, कृपया पानी पी लीजिए।' };
+      }
+
+      if (/(चाय|कॉफी|ચા|કોફી|\b(?:tea|chai|coffee)\b)/i.test(clean)) {
+        if (lang === 'gu-IN') return { title: 'ચા નો સમય', message: 'તમારો ચા પીવાનો સમય થઈ ગયો છે.' };
+        if (lang === 'en-IN') return { title: 'Tea Time', message: 'It is time for your tea or coffee break.' };
+        return { title: 'चाय का समय', message: 'आपका चाय पीने का समय हो गया है।' };
+      }
+
+      if (/(खाना|नाश्ता|लंच|डिनर|જમવાનું|નાસ્તો|ભોજન|\b(?:khana|nashta|lunch|dinner|breakfast|jamvanu)\b)/i.test(clean)) {
+        if (lang === 'gu-IN') return { title: 'જમવાનો સમય', message: 'તમારો જમવાનો સમય થઈ ગયો છે, કૃપા કરીને જમી લો.' };
+        if (lang === 'en-IN') return { title: 'Meal Reminder', message: 'It is time for your meal.' };
+        return { title: 'खाने का समय', message: 'आपका खाने का समय हो गया है, कृपया खाना खा लीजिए।' };
+      }
+
+      // 6. MEETING / CLASS / PUJA / EXERCISE / WALK
+      if (/(मीटिंग|મીટિંગ|\bmeeting\b)/i.test(clean)) {
+        if (lang === 'gu-IN') return { title: 'મીટિંગ રિમાઇન્ડર', message: 'તમારી મીટિંગનો સમય થઈ ગયો છે, તૈયાર થઈ જાઓ.' };
+        if (lang === 'en-IN') return { title: 'Meeting Reminder', message: 'It is time for your meeting. Please get ready.' };
+        return { title: 'मीटिंग रिमाइंडर', message: 'आपकी मीटिंग का समय हो गया है, तैयार हो जाइए।' };
+      }
+
+      if (/(पूजा|आरती|પૂજા|આરતી|\b(?:puja|pooja|aarti|prayer)\b)/i.test(clean)) {
+        if (lang === 'gu-IN') return { title: 'પૂજા નો સમય', message: 'તમારો પૂજા કરવાનો સમય થઈ ગયો છે.' };
+        if (lang === 'en-IN') return { title: 'Prayer Time', message: 'It is time for prayer.' };
+        return { title: 'पूजा का समय', message: 'आपका पूजा करने का समय हो गया है।' };
+      }
+
+      if (/(एक्सरसाइज|कसरत|योगा|जिम|वॉक|કસરત|યોગા|જીમ|વોક|\b(?:exercise|workout|yoga|gym|walk)\b)/i.test(clean)) {
+        if (lang === 'gu-IN') return { title: 'કસરત નો સમય', message: 'તમારો કસરત કરવાનો સમય થઈ ગયો છે, તૈયાર થઈ જાઓ.' };
+        if (lang === 'en-IN') return { title: 'Workout Time', message: 'It is time for your workout. Please get ready.' };
+        return { title: 'एक्सरसाइज का समय', message: 'आपके एक्सरसाइज का समय हो गया है, तैयार हो जाइए।' };
+      }
+
+      // 7. UNIVERSAL GRAMMAR CONVERTER (ANY OTHER CUSTOM TASK)
+      if (lang === 'gu-IN') {
+        let g = clean
+          .replace(/(?:વાનું|વાની|વાના|વું|વી|વા)\s*(?:છે|હતું)?$/i, 'વાનો')
+          .replace(/\s*(?:છે|હતું)$/i, '')
+          .trim();
+        const msg = /વાનો$/.test(g)
+          ? `તમારો ${g} સમય થઈ ગયો છે.`
+          : `તમારો ${g} નો સમય થઈ ગયો છે.`;
+        return { title: cap(clean.replace(/\s*છે$/i, '').trim()), message: msg };
+      }
+
+      if (lang === 'en-IN') {
+        let e = clean
+          .replace(/\bmy\b/gi, 'your')
+          .replace(/\bmyself\b/gi, 'yourself')
+          .replace(/[.!?]+$/, '')
+          .trim();
+        const isVerb = /^(?:take|go|call|drink|eat|pay|buy|send|check|turn|switch|wake|get|meet|study|read|cook|wash|clean|pick|drop|leave|start|stop|open|close|feed|water|book|submit|finish|complete|practice|walk|run|sleep|rest|do|make|bring|give|put|set|watch|listen|attend|join|visit)\b/i.test(e);
+        const msg = isVerb ? `It is time to ${e}.` : `It is time for ${e}.`;
+        return { title: cap(e.charAt(0).toUpperCase() + e.slice(1)), message: msg };
+      }
+
+      // Hindi (Devanagari or Hinglish) universal converter
+      if (/[\u0900-\u097F]/.test(clean)) {
+        let h = clean
+          .replace(/(?:ना|नी|ने)\s*(?:है|हैं|था|थी|थे|होगा|होगी)?$/i, 'ने')
+          .replace(/\s*(?:है|हैं)$/i, '')
+          .trim();
+        const titleTxt = clean.replace(/\s*(?:है|हैं)$/i, '').trim();
+        return { title: cap(titleTxt), message: `आपका ${h} का समय हो गया है।` };
+      } else {
+        let hr = clean
+          .replace(/(?:na|ni|ne)\s*(?:hai|he|h|hain)?$/i, 'ne')
+          .replace(/\s*(?:hai|he|h|hain)$/i, '')
+          .trim();
+        const titleTxt = clean.replace(/\s*(?:hai|he|h|hain)$/i, '').trim();
+        return { title: cap(titleTxt), message: `Aapka ${hr} ka samay ho gaya hai.` };
+      }
+    }
+
     function parseVoiceAlarm(rawText, selectedLang) {
       const original = String(rawText || '').trim();
       if (!original) return null;
@@ -2118,7 +2281,7 @@
       if (/[\u0A80-\u0AFF]/.test(original)) lang = 'gu-IN';
       else if (/[\u0900-\u097F]/.test(original)) lang = 'hi-IN';
       else if (/\b(savare|saware|bapore|sanje|ratre|vage|vagye|mukjo|muko|javanu)\b/i.test(low)) lang = 'gu-IN';
-      else if (/\b(subah|subha|savere|dopahar|duphr|sham|shaam|raat|baje|bje|rakho|rakh|uthana|mujhe|muje|bahar|jana)\b/i.test(low)) lang = 'hi-IN';
+      else if (/\b(subah|subha|savere|dopahar|duphr|sham|shaam|raat|baje|bje|rakho|rakh|uthana|mujhe|muje|bahar|jana|dwai|dawai)\b/i.test(low)) lang = 'hi-IN';
       else if (/^[a-z0-9\s:.,'"?!-]+$/i.test(original)) lang = 'en-IN';
 
       const numWords = {
@@ -2228,7 +2391,7 @@
 
       let note = norm;
       note = note.replace(
-        /^.*?(?:अलार्म|अलारम|અલાર્મ|alarm|arlm)\s*(?:रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो|सेट\s*करो|लगा\s*देना|रख\s*देना|रखो|लगाओ|रखना\s*है|મૂકી\s*દો|મૂકવું\s*છે|મૂકજો|મૂકો|રાખજો|રાખો|સેટ\s*કરો|rakh\s*do|laga\s*do|set\s*kar\s*do|set\s*karo|rakho|lagao|mukjo|muko|set)?\s*(?:कि|की|के|और|અને|that|to|for|ki)?\s*/i,
+        /^.*?(?:अलार्म|अलारम|અલાર્મ|alarm|arlm)\s*(?:रख\s*देना|लगा\s*देना|सेट\s*कर\s*देना|रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो|सेट\s*करो|रखो|लगाओ|रखना\s*है|મૂકી\s*દેજો|મૂકી\s*દો|મૂકવું\s*છે|મૂકજો|મૂકો|રાખજો|રાખો|સેટ\s*કરો|rakh\s*dena|laga\s*dena|rakh\s*do|laga\s*do|set\s*kar\s*do|set\s*karo|rakho|lagao|mukjo|muko|set)?\s*(?:कि|की|के|और|અને|that|to|for|ki)?\s*/i,
         match => {
           const rest = norm.slice(match.length).trim();
           return rest.length >= 3 ? '' : match;
@@ -2242,29 +2405,20 @@
         new RegExp(`${numToken}\\s*(?:बजे|बजकर|वागे|वाग्ये|વાગે|વાગ્યે|વાગ્યાનું|વાગ્યાનો|વાગ્યાની|વાગ્યા|baje|bje|vage|vagye|o'?clock|a\\.?m\\.?|p\\.?m\\.?)`, 'gi'),
         /(?:बजे|बजकर|वागे|वाग्ये|વાગે|વાગ્યે|વાગ્યાનું|વાગ્યાનો|વાગ્યાની|વાગ્યા|\b(?:baje|bje|vage|vagye)\b)/gi,
         /(?:बोलकर\s*उठाना|बोल\s*कर\s*उठाना|कहकर\s*उठाना|बोल\s*के\s*उठाना|બોલીને\s*ઉઠાડજો|બોલીને\s*ઉઠાડવું|bolkar\s*uthana|bol\s*kar\s*uthana)/gi,
-        /(?:अलार्म|अलारम|અલાર્મ|\b(?:alarm|arlm)\b)\s*(?:रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो|सेट\s*करो|रखो|लगाओ|મૂકી\s*દો|મૂકવું\s*છે|મૂકજો|મૂકો|રાખો|સેટ\s*કરો|rakh\s*do|laga\s*do|set\s*kar\s*do|set\s*karo|rakho|mukjo)?/gi,
+        /(?:अलार्म|अलारम|અલાર્મ|\b(?:alarm|arlm)\b)\s*(?:रख\s*देना|लगा\s*देना|सेट\s*कर\s*देना|रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो|सेट\s*करो|रखो|लगाओ|મૂકી\s*દેજો|મૂકી\s*દો|મૂકવું\s*છે|મૂકજો|મૂકો|રાખો|સેટ\s*કરો|rakh\s*dena|laga\s*dena|rakh\s*do|laga\s*do|set\s*kar\s*do|set\s*karo|rakho|mukjo)?/gi,
         /\b(?:set\s+an?\s+alarm|set\s+alarm|wake\s+me\s+up|remind\s+me|tomorrow|today|daily|everyday|every\s+day|morning|afternoon|evening|night|a\.?m\.?|p\.?m\.?|at|for)\b/gi,
         /(?:कल|आज|रोजाना|रोज़|रोज|सुबह|सवेरे|दोपहर|शाम|रात|रात्रि|કાલે|આજે|દરરોજ|રોજ|સવારે|બપોરે|સાંજે|રાત્રે|રાતે)\s*(?:का|की|के|को|નો|નું|ના)?/gi,
-        /\b(?:kal|aaj|subah|subha|savere|savare|dopahar|bapore|sham|shaam|sanje|raat|rate|ratre|ka|ki|ke|no|nu)\b/gi
+        /\b(?:kal|aaj|subah|subha|savere|savare|dopahar|bapore|sham|shaam|sanje|raat|rate|ratre|ka|ki|ke|ko|no|nu)\b/gi
       ];
       stripPatterns.forEach(re => { note = note.replace(re, ' '); });
       note = note.replace(/^[\s,.:;\-–—]+|[\s,.:;\-–—]+$/g, '').replace(/\s{2,}/g, ' ').trim();
-      note = note.replace(/^(?:का|की|के|को|है|हैं|करो|दो|નો|નું|ના|છે|અને|aur|and|to|for)\s+/i, '').trim();
-      note = note.replace(/\s+(?:का|की|के|को|रख\s*दो|लगा\s*दो|rakh\s*do|laga\s*do|mukjo|muko)$/i, '').trim();
+      note = note.replace(/^(?:का|की|के|को|करो|दो|નો|નું|ના|અને|aur|and|to|for)\s+/i, '').trim();
+      note = note.replace(/\s+(?:का|की|के|को|रख\s*देना|लगा\s*देना|रख\s*दो|लगा\s*दो|rakh\s*dena|rakh\s*do|laga\s*do|mukjo|muko)$/i, '').trim();
 
       const f = fmt12(hour24, minute);
-      let message = note;
-      if (!message || message.length < 2) {
-        if (lang === 'gu-IN') message = `${f.time} ${f.ampm} નું અલાર્મ થઈ ગયું છે.`;
-        else if (lang === 'en-IN') message = `It is ${f.time} ${f.ampm}. Your alarm is ringing.`;
-        else message = `${f.time} ${f.ampm} का अलार्म हो गया है।`;
-      }
+      const smart = formatSmartReminder(note, lang, f);
 
-      const title = (note && note.length >= 2)
-        ? (note.length > 26 ? note.slice(0, 26).trim() + '…' : note)
-        : 'Voice Alarm';
-
-      return { hour24, minute, days, title, lang, message };
+      return { hour24, minute, days, title: smart.title, lang, message: smart.message };
     }
 
     /* ============================================================
