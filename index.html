@@ -140,7 +140,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
+      gap: 6px;
       border: 1px solid var(--btn-border);
       border-radius: var(--r-btn);
       padding: 11px 16px;
@@ -216,6 +216,11 @@
       height: 40px;
       padding: 0;
       border-radius: 12px;
+    }
+
+    .btn3d.listening {
+      border-color: var(--accent);
+      color: var(--accent);
     }
 
     .led {
@@ -422,21 +427,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
     }
 
-    .speaker-grille {
-      display: grid;
-      grid-template-columns: repeat(8, 4px);
-      gap: 4px;
-      opacity: 0.45;
-    }
-    .speaker-grille span {
-      width: 4px;
-      height: 4px;
-      border-radius: 50%;
-      background: var(--text-muted);
-      box-shadow: inset 0 1px 1px rgba(0,0,0,0.8);
+    .voice-dock {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     /* VIEWS & HARDWARE PANELS */
@@ -878,6 +875,20 @@
     .hw-input:focus, .hw-select:focus, .hw-textarea:focus { border-color: var(--accent); }
     .hw-textarea { min-height: 74px; resize: vertical; }
 
+    .msg-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .msg-mic-btn {
+      width: 48px;
+      min-height: 74px;
+      padding: 0;
+      flex-shrink: 0;
+      border-radius: 12px;
+    }
+
     .time-module {
       display: flex;
       align-items: center;
@@ -1021,7 +1032,8 @@
       pointer-events: none;
       transition: all 0.22s ease;
       z-index: 120;
-      white-space: nowrap;
+      max-width: calc(100% - 28px);
+      text-align: center;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -1098,9 +1110,16 @@
         </div>
 
         <div class="chassis-footer">
-          <div class="speaker-grille" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          <div class="voice-dock">
+            <button class="btn3d btn3d-sm" id="btnVoiceLang" title="Voice Language" style="font-family:var(--font-mono);padding:8px 9px;min-width:38px;">HI</button>
+            <button class="btn3d btn3d-sm" id="btnVoiceAlarm" title="Speak to Set Alarm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px;">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" x2="12" y1="19" y2="22"></line>
+              </svg>
+              SPEAK
+            </button>
           </div>
           <button class="btn3d btn3d-accent btn3d-sm" id="btnNewAlarm">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -1298,7 +1317,16 @@
 
       <div class="field">
         <label class="field-lbl">Voice Announcement Message</label>
-        <textarea class="hw-textarea" id="fMessage" placeholder="Enter the message to announce when alarm rings..."></textarea>
+        <div class="msg-row">
+          <textarea class="hw-textarea" id="fMessage" style="flex:1;" placeholder="Type or tap mic to speak message..."></textarea>
+          <button type="button" class="btn3d msg-mic-btn" id="btnDictateMsg" title="Speak Message" aria-label="Speak Message">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" x2="12" y1="19" y2="22"></line>
+            </svg>
+          </button>
+        </div>
       </div>
 
       <div class="field">
@@ -1367,7 +1395,7 @@
 
   <script>
     /* ============================================================
-       0. LOCK-SCREEN MEDIA CONTROLLER (NO AUTO-PAUSE BUG)
+       0. LOCK-SCREEN MEDIA CONTROLLER & SPEECH RECOGNITION BRIDGE
        ============================================================ */
     const LockScreenBridge = (() => {
       let carrierEl = null;
@@ -1506,6 +1534,34 @@
       }
 
       return { unlock, requestPermission, showForAlarm, keepAlive, clear };
+    })();
+
+    const SpeechBridge = (() => {
+      async function listen(lang = 'hi-IN', prompt = 'Speak now...') {
+        const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SunoAlarm;
+        if (P && typeof P.listenSpeech === 'function') {
+          const res = await P.listenSpeech({ lang, prompt });
+          return (res && res.text) ? String(res.text).trim() : '';
+        }
+        return new Promise((resolve, reject) => {
+          const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (!SR) return reject(new Error('Voice input not supported'));
+          const rec = new SR();
+          rec.lang = lang;
+          rec.interimResults = false;
+          rec.maxAlternatives = 1;
+          let settled = false;
+          rec.onresult = e => {
+            settled = true;
+            const txt = e.results?.[0]?.[0]?.transcript || '';
+            resolve(txt.trim());
+          };
+          rec.onerror = e => { if (!settled) { settled = true; reject(e); } };
+          rec.onend = () => { if (!settled) { settled = true; resolve(''); } };
+          rec.start();
+        });
+      }
+      return { listen };
     })();
 
     /* ============================================================
@@ -2010,7 +2066,7 @@
     })();
 
     /* ============================================================
-       4. APP STATE, FINISHES & DEFAULTS
+       4. APP STATE, FINISHES & VOICE ALARM PARSER
        ============================================================ */
     const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     const FINISH_ORDER = ['titanium', 'brass', 'ceramic'];
@@ -2019,6 +2075,11 @@
       brass:    { label: 'BRASS',    bg: '#130F0C' },
       ceramic:  { label: 'CERAMIC',  bg: '#DAD6CE' }
     };
+    const VOICE_LANGS = [
+      { code: 'hi-IN', short: 'HI', label: 'Hindi' },
+      { code: 'gu-IN', short: 'GU', label: 'Gujarati' },
+      { code: 'en-IN', short: 'EN', label: 'English' }
+    ];
 
     const state = {
       alarms: [],
@@ -2026,6 +2087,7 @@
       customAudios: [],
       recordingsSet: new Set(),
       theme: localStorage.getItem('suno_clock_finish') || 'titanium',
+      voiceLang: localStorage.getItem('suno_voice_lang') || 'hi-IN',
       editMode: 'alarm',
       editId: null,
       tempClip: null,
@@ -2042,6 +2104,168 @@
       { id: 'rt_2', title: 'Evening Walk', lang: 'en-IN', sound: 'guitar', message: 'Time for your 20 minute refreshing evening walk.' },
       { id: 'rt_3', title: 'Night Meditation', lang: 'gu-IN', sound: 'zen', message: 'દસ મિનિટ શાંતિથી ઊંડા શ્વાસ લો અને મનને શાંત કરો.' }
     ];
+
+    function parseVoiceAlarm(rawText, selectedLang) {
+      const original = String(rawText || '').trim();
+      if (!original) return null;
+
+      let norm = original
+        .replace(/[\u0966-\u096F]/g, d => String(d.charCodeAt(0) - 0x0966))
+        .replace(/[\u0AE6-\u0AEF]/g, d => String(d.charCodeAt(0) - 0x0AE6));
+      const low = norm.toLowerCase();
+
+      let lang = selectedLang || 'hi-IN';
+      if (/[\u0A80-\u0AFF]/.test(original)) lang = 'gu-IN';
+      else if (/[\u0900-\u097F]/.test(original)) lang = 'hi-IN';
+      else if (/\b(savare|saware|bapore|sanje|ratre|vage|vagye|mukjo|muko|javanu)\b/i.test(low)) lang = 'gu-IN';
+      else if (/\b(subah|subha|savere|dopahar|duphr|sham|shaam|raat|baje|bje|rakho|rakh|uthana|mujhe|muje|bahar|jana)\b/i.test(low)) lang = 'hi-IN';
+      else if (/^[a-z0-9\s:.,'"?!-]+$/i.test(original)) lang = 'en-IN';
+
+      const numWords = {
+        'एक':1,'दो':2,'तीन':3,'चार':4,'पांच':5,'पाँच':5,'छह':6,'छः':6,'छे':6,'सात':7,'आठ':8,'नौ':9,'दस':10,'ग्यारह':11,'बारह':12,
+        'એક':1,'બે':2,'ત્રણ':3,'ચાર':4,'પાંચ':5,'છ':6,'સાત':7,'આઠ':8,'નવ':9,'દસ':10,'અગિયાર':11,'બાર':12,
+        'ek':1,'do':2,'be':2,'teen':3,'tran':3,'char':4,'paanch':5,'panch':5,'chhe':6,'che':6,'chah':6,'saat':7,'sat':7,'aath':8,'ath':8,'nau':9,'nav':9,'das':10,'gyarah':11,'agiyar':11,'barah':12,'bar':12,
+        'one':1,'two':2,'three':3,'four':4,'five':5,'six':6,'seven':7,'eight':8,'nine':9,'ten':10,'eleven':11,'twelve':12
+      };
+
+      const wordKeys = Object.keys(numWords).sort((a, b) => b.length - a.length).join('|');
+      const numToken = `(\\d{1,2}|${wordKeys})`;
+
+      function toNum(tok) {
+        if (!tok) return null;
+        const n = parseInt(tok, 10);
+        if (!isNaN(n)) return n;
+        return numWords[tok.toLowerCase()] ?? numWords[tok] ?? null;
+      }
+
+      let period = null;
+      if (/\b(a\.?\s*m\.?)\b/i.test(low)) period = 'am';
+      else if (/\b(p\.?\s*m\.?)\b/i.test(low)) period = 'pm';
+      else if (/(सुबह|सवेरे|भोर|प्रात|સવારે|સવાર|વહેલી|\b(subah|subha|savere|svere|savare|saware|savar|morning|dawn)\b)/i.test(norm)) period = 'morning';
+      else if (/(दोपहर|दुपहर|બપોરે|બપોર|\b(dopahar|dupahar|duphr|duphar|bapore|bapor|afternoon|noon)\b)/i.test(norm)) period = 'afternoon';
+      else if (/(शाम|सांझ|સાંજે|સાંજ|\b(sham|shaam|sanjh|sanje|sanj|evening)\b)/i.test(norm)) period = 'evening';
+      else if (/(रात|रात्रि|રાત્રે|રાતે|રાત|\b(raat|rat|ratri|ratre|rate|night|midnight|tonight)\b)/i.test(norm)) period = 'night';
+
+      let hour = null, minute = 0;
+
+      if (/(डेढ़|દોઢ|\b(dedh|dodh)\b)/i.test(norm)) {
+        hour = 1; minute = 30;
+      } else if (/(ढाई|અઢી|\b(dhai|adhi)\b)/i.test(norm)) {
+        hour = 2; minute = 30;
+      } else {
+        const reHalf = new RegExp(`(?:साढ़े|साढे|સાડા|sadhe|saadhe|sada|half\\s+past)\\s*${numToken}`, 'i');
+        const reQPast = new RegExp(`(?:सवा|સવા|sava|sawa|quarter\\s+past)\\s*${numToken}`, 'i');
+        const reQTo = new RegExp(`(?:पौने|પોણા|paune|pona|quarter\\s+to)\\s*${numToken}`, 'i');
+        let m;
+        if ((m = norm.match(reHalf))) {
+          hour = toNum(m[1]); minute = 30;
+        } else if ((m = norm.match(reQPast))) {
+          hour = toNum(m[1]); minute = 15;
+        } else if ((m = norm.match(reQTo))) {
+          const n = toNum(m[1]);
+          if (n !== null) { hour = n === 1 ? 12 : n - 1; minute = 45; }
+        }
+      }
+
+      if (hour === null) {
+        const m = norm.match(/\b(\d{1,2})\s*[:.]\s*(\d{2})\b/);
+        if (m) {
+          const h = parseInt(m[1], 10), mn = parseInt(m[2], 10);
+          if (h >= 0 && h <= 23 && mn >= 0 && mn <= 59) { hour = h; minute = mn; }
+        }
+      }
+
+      if (hour === null) {
+        const reUnit = new RegExp(`${numToken}\\s*(?:बजे|बजकर|वागे|वाग्ये|વાગે|વાગ્યે|વાગ્યાનું|વાગ્યાનો|વાગ્યાની|વાગ્યા|baje|bje|vage|vagye|o'?clock|a\\.?m\\.?|p\\.?m\\.?)`, 'i');
+        const m = norm.match(reUnit);
+        if (m) {
+          const h = toNum(m[1]);
+          if (h !== null && h >= 0 && h <= 23) {
+            hour = h;
+            const after = norm.slice(m.index + m[0].length);
+            const mMin = after.match(/^\s*(\d{1,2})\s*(?:मिनट|મિનિટ|min|minute)?/i);
+            if (mMin) {
+              const mn = parseInt(mMin[1], 10);
+              if (mn >= 0 && mn <= 59) minute = mn;
+            }
+          }
+        }
+      }
+
+      if (hour === null) {
+        const m = norm.match(/\b(\d{1,2})\b/);
+        if (m) {
+          const h = parseInt(m[1], 10);
+          if (h >= 0 && h <= 23) hour = h;
+        }
+      }
+
+      if (hour === null || hour < 0 || hour > 23) return null;
+
+      let hour24 = hour;
+      if (hour <= 12) {
+        if (period === 'am' || period === 'morning') {
+          hour24 = (hour === 12) ? 0 : hour;
+        } else if (period === 'pm' || period === 'afternoon' || period === 'evening') {
+          hour24 = (hour === 12) ? 12 : hour + 12;
+        } else if (period === 'night') {
+          if (hour === 12) hour24 = 0;
+          else if (hour >= 1 && hour <= 4) hour24 = hour;
+          else hour24 = hour + 12;
+        } else {
+          const now = new Date();
+          const nowM = now.getHours() * 60 + now.getMinutes();
+          const candAM = (hour === 12 ? 0 : hour) * 60 + minute;
+          const candPM = (hour === 12 ? 12 : hour + 12) * 60 + minute;
+          const diffAM = (candAM - nowM + 1440) % 1440 || 1440;
+          const diffPM = (candPM - nowM + 1440) % 1440 || 1440;
+          hour24 = diffAM <= diffPM ? (hour === 12 ? 0 : hour) : (hour === 12 ? 12 : hour + 12);
+        }
+      }
+
+      const isDaily = /(रोजाना|रोज़|रोज|हर\s*दिन|દરરોજ|રોજ|\b(daily|everyday|every\s*day|roz|roj)\b)/i.test(norm);
+      const days = isDaily ? [0,1,2,3,4,5,6] : [];
+
+      let note = norm;
+      note = note.replace(
+        /^.*?(?:अलार्म|अलारम|અલાર્મ|alarm|arlm)\s*(?:रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो|सेट\s*करो|लगा\s*देना|रख\s*देना|रखो|लगाओ|रखना\s*है|મૂકી\s*દો|મૂકવું\s*છે|મૂકજો|મૂકો|રાખજો|રાખો|સેટ\s*કરો|rakh\s*do|laga\s*do|set\s*kar\s*do|set\s*karo|rakho|lagao|mukjo|muko|set)?\s*(?:कि|की|के|और|અને|that|to|for|ki)?\s*/i,
+        match => {
+          const rest = norm.slice(match.length).trim();
+          return rest.length >= 3 ? '' : match;
+        }
+      );
+
+      const stripPatterns = [
+        /(?:साढ़े|साढे|સાડા|सवा|સવા|पौने|પોણા|half\s+past|quarter\s+past|quarter\s+to)\s*\S+/gi,
+        /(?:डेढ़|ढाई|દોઢ|અઢી|\b(?:dedh|dhai|dodh|adhi)\b)/gi,
+        /\b\d{1,2}\s*[:.]\s*\d{2}\b/g,
+        new RegExp(`${numToken}\\s*(?:बजे|बजकर|वागे|वाग्ये|વાગે|વાગ્યે|વાગ્યાનું|વાગ્યાનો|વાગ્યાની|વાગ્યા|baje|bje|vage|vagye|o'?clock|a\\.?m\\.?|p\\.?m\\.?)`, 'gi'),
+        /(?:बजे|बजकर|वागे|वाग्ये|વાગે|વાગ્યે|વાગ્યાનું|વાગ્યાનો|વાગ્યાની|વાગ્યા|\b(?:baje|bje|vage|vagye)\b)/gi,
+        /(?:बोलकर\s*उठाना|बोल\s*कर\s*उठाना|कहकर\s*उठाना|बोल\s*के\s*उठाना|બોલીને\s*ઉઠાડજો|બોલીને\s*ઉઠાડવું|bolkar\s*uthana|bol\s*kar\s*uthana)/gi,
+        /(?:अलार्म|अलारम|અલાર્મ|\b(?:alarm|arlm)\b)\s*(?:रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो|सेट\s*करो|रखो|लगाओ|મૂકી\s*દો|મૂકવું\s*છે|મૂકજો|મૂકો|રાખો|સેટ\s*કરો|rakh\s*do|laga\s*do|set\s*kar\s*do|set\s*karo|rakho|mukjo)?/gi,
+        /\b(?:set\s+an?\s+alarm|set\s+alarm|wake\s+me\s+up|remind\s+me|tomorrow|today|daily|everyday|every\s+day|morning|afternoon|evening|night|a\.?m\.?|p\.?m\.?|at|for)\b/gi,
+        /(?:कल|आज|रोजाना|रोज़|रोज|सुबह|सवेरे|दोपहर|शाम|रात|रात्रि|કાલે|આજે|દરરોજ|રોજ|સવારે|બપોરે|સાંજે|રાત્રે|રાતે)\s*(?:का|की|के|को|નો|નું|ના)?/gi,
+        /\b(?:kal|aaj|subah|subha|savere|savare|dopahar|bapore|sham|shaam|sanje|raat|rate|ratre|ka|ki|ke|no|nu)\b/gi
+      ];
+      stripPatterns.forEach(re => { note = note.replace(re, ' '); });
+      note = note.replace(/^[\s,.:;\-–—]+|[\s,.:;\-–—]+$/g, '').replace(/\s{2,}/g, ' ').trim();
+      note = note.replace(/^(?:का|की|के|को|है|हैं|करो|दो|નો|નું|ના|છે|અને|aur|and|to|for)\s+/i, '').trim();
+      note = note.replace(/\s+(?:का|की|के|को|रख\s*दो|लगा\s*दो|rakh\s*do|laga\s*do|mukjo|muko)$/i, '').trim();
+
+      const f = fmt12(hour24, minute);
+      let message = note;
+      if (!message || message.length < 2) {
+        if (lang === 'gu-IN') message = `${f.time} ${f.ampm} નું અલાર્મ થઈ ગયું છે.`;
+        else if (lang === 'en-IN') message = `It is ${f.time} ${f.ampm}. Your alarm is ringing.`;
+        else message = `${f.time} ${f.ampm} का अलार्म हो गया है।`;
+      }
+
+      const title = (note && note.length >= 2)
+        ? (note.length > 26 ? note.slice(0, 26).trim() + '…' : note)
+        : 'Voice Alarm';
+
+      return { hour24, minute, days, title, lang, message };
+    }
 
     /* ============================================================
        5. ANALOG DIAL TICKS & CLOCK ENGINE
@@ -2073,7 +2297,7 @@
       el.textContent = msg.toUpperCase();
       el.classList.add('show');
       clearTimeout(window._tT);
-      window._tT = setTimeout(() => el.classList.remove('show'), 2100);
+      window._tT = setTimeout(() => el.classList.remove('show'), 2600);
     }
 
     function getToneLabel(id) {
@@ -2091,6 +2315,13 @@
       document.querySelector('meta[name="theme-color"]').setAttribute('content', FINISH_META[state.theme].bg);
       updateStatusBar();
       document.querySelectorAll('.finish-btn').forEach(b => b.classList.toggle('active', b.dataset.finish === state.theme));
+    }
+
+    function updateVoiceLangBtn() {
+      const cur = VOICE_LANGS.find(v => v.code === state.voiceLang) || VOICE_LANGS[0];
+      state.voiceLang = cur.code;
+      const btn = document.getElementById('btnVoiceLang');
+      if (btn) btn.textContent = cur.short;
     }
 
     function updateStatusBar() {
@@ -2176,7 +2407,7 @@
               </svg>
             </div>
             <div class="empty-title">No Alarms Set</div>
-            <div class="empty-sub">TAP + SET ALARM TO ADD</div>
+            <div class="empty-sub">TAP SPEAK OR + SET ALARM</div>
           </div>`;
         updateNextReadout();
         return;
@@ -2362,7 +2593,7 @@
     }
 
     /* ============================================================
-       8. MODAL EDITOR, RECORDER & MP3 UPLOAD
+       8. MODAL EDITOR, RECORDER, DICTATION & MP3 UPLOAD
        ============================================================ */
     let sH = 7, sM = 0, sAM = true, sDays = [1,2,3,4,5,6];
     let recorder = null, chunks = [];
@@ -2600,6 +2831,80 @@
       }
     };
 
+    document.getElementById('btnVoiceLang').onclick = () => {
+      const idx = VOICE_LANGS.findIndex(v => v.code === state.voiceLang);
+      const next = VOICE_LANGS[(idx + 1) % VOICE_LANGS.length];
+      state.voiceLang = next.code;
+      localStorage.setItem('suno_voice_lang', next.code);
+      updateVoiceLangBtn();
+      toast('Voice Input: ' + next.label);
+    };
+
+    document.getElementById('btnVoiceAlarm').onclick = async () => {
+      LockScreenBridge.unlock();
+      LockScreenBridge.requestPermission();
+      const btn = document.getElementById('btnVoiceAlarm');
+      btn.classList.add('listening');
+      try {
+        const promptMap = {
+          'hi-IN': 'Samay aur note bolein (jaise: Subah 7 baje bahar jana hai)',
+          'gu-IN': 'Samay ane note bolo (jem ke: Savare 7 vage bahar javanu che)',
+          'en-IN': 'Speak time & note (e.g. 7 AM tomorrow go out)'
+        };
+        const spoken = await SpeechBridge.listen(state.voiceLang, promptMap[state.voiceLang] || promptMap['hi-IN']);
+        if (!spoken) return;
+
+        const parsed = parseVoiceAlarm(spoken, state.voiceLang);
+        if (!parsed) {
+          toast('Time not detected — try again');
+          return;
+        }
+
+        const alarm = {
+          id: 'alm_' + Date.now(),
+          hour24: parsed.hour24,
+          minute: parsed.minute,
+          days: parsed.days,
+          title: parsed.title,
+          lang: parsed.lang,
+          message: parsed.message,
+          sound: 'marimba',
+          enabled: true
+        };
+        await DB.put('alarms', alarm);
+        state.alarms.push(alarm);
+        renderAlarms();
+        const f = fmt12(alarm.hour24, alarm.minute);
+        toast(`ALARM ON: ${f.time} ${f.ampm}`);
+      } catch (err) {
+        if (String(err?.message || err) !== 'Cancelled') {
+          toast('Voice input unavailable');
+        }
+      } finally {
+        btn.classList.remove('listening');
+      }
+    };
+
+    document.getElementById('btnDictateMsg').onclick = async () => {
+      const btn = document.getElementById('btnDictateMsg');
+      const lang = document.getElementById('fLang').value || 'hi-IN';
+      btn.classList.add('listening');
+      try {
+        const spoken = await SpeechBridge.listen(lang, 'Speak your alarm announcement...');
+        if (spoken) {
+          const box = document.getElementById('fMessage');
+          box.value = box.value.trim() ? (box.value.trim() + ' ' + spoken) : spoken;
+          toast('Message added');
+        }
+      } catch (err) {
+        if (String(err?.message || err) !== 'Cancelled') {
+          toast('Voice input unavailable');
+        }
+      } finally {
+        btn.classList.remove('listening');
+      }
+    };
+
     document.getElementById('btnStopAudio').onclick = () => { AlarmAudio.stop(); VoiceEngine.stop(); };
     document.getElementById('btnNewAlarm').onclick = () => openAlarmEditor();
     document.getElementById('btnNewRoutine').onclick = () => openRoutineEditor();
@@ -2717,6 +3022,7 @@
     async function init() {
       buildDialTicks();
       applyFinish(state.theme);
+      updateVoiceLangBtn();
 
       state.alarms = await DB.getAll('alarms');
 
