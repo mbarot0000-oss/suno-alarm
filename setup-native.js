@@ -296,9 +296,10 @@ public class AlarmScheduler {
         Calendar cal = Calendar.getInstance();
         cal.setTimeInMillis(triggerAt);
         String useId = (id != null && !id.isEmpty()) ? id : "snooze";
+        String cleanTitle = (title != null && title.endsWith("(Snooze)")) ? title : ((title != null ? title : "SunoAlarm") + " (Snooze)");
         scheduleExact(
             ctx, am, 99991, triggerAt, useId,
-            title + " (Snooze)", message, lang,
+            cleanTitle, message != null ? message : "Alarm time!", lang != null ? lang : "hi-IN",
             cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE)
         );
     }
@@ -362,21 +363,13 @@ public class AlarmScheduler {
 
 fs.writeFileSync(path.join(javaDir, 'AlarmReceiver.java'), `package com.sunoalarm.app;
 
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
 import android.os.PowerManager;
-import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 
 public class AlarmReceiver extends BroadcastReceiver {
-    public static final String CHANNEL_ID = "suno_alarm_fullscreen_v1";
-    public static final int NOTIF_ID = 9001;
-
     @Override
     public void onReceive(Context context, Intent intent) {
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
@@ -388,62 +381,18 @@ public class AlarmReceiver extends BroadcastReceiver {
             wl.acquire(10000L);
         }
 
-        String id = intent.getStringExtra("id");
-        String title = intent.getStringExtra("title");
-        String message = intent.getStringExtra("message");
-        String lang = intent.getStringExtra("lang");
-        int hour24 = intent.getIntExtra("hour24", 7);
-        int minute = intent.getIntExtra("minute", 0);
-        int reqCode = intent.getIntExtra("reqCode", 9001);
-
-        if (id == null) id = "";
-        if (title == null) title = "SunoAlarm";
-        if (message == null) message = "Alarm time!";
-        if (lang == null) lang = "hi-IN";
-
-        Intent fullIntent = new Intent(context, AlarmActivity.class);
-        fullIntent.putExtra("id", id);
-        fullIntent.putExtra("title", title);
-        fullIntent.putExtra("message", message);
-        fullIntent.putExtra("lang", lang);
-        fullIntent.putExtra("hour24", hour24);
-        fullIntent.putExtra("minute", minute);
-        fullIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-
-        PendingIntent fullPi = PendingIntent.getActivity(
-            context, reqCode, fullIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-
-        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                NotificationChannel ch = new NotificationChannel(
-                    CHANNEL_ID, "Full-Screen Voice Alarms", NotificationManager.IMPORTANCE_HIGH
-                );
-                ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
-                ch.setBypassDnd(true);
-                ch.enableVibration(true);
-                ch.setSound(null, null);
-                nm.createNotificationChannel(ch);
-            }
-
-            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle(title)
-                .setContentText(message)
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setFullScreenIntent(fullPi, true)
-                .setContentIntent(fullPi)
-                .setOngoing(true)
-                .setAutoCancel(true);
-
-            nm.notify(NOTIF_ID, builder.build());
-        }
+        Intent serviceIntent = new Intent(context, AlarmService.class);
+        serviceIntent.setAction(AlarmService.ACTION_START);
+        serviceIntent.putExtra("id", intent.getStringExtra("id"));
+        serviceIntent.putExtra("title", intent.getStringExtra("title"));
+        serviceIntent.putExtra("message", intent.getStringExtra("message"));
+        serviceIntent.putExtra("lang", intent.getStringExtra("lang"));
+        serviceIntent.putExtra("hour24", intent.getIntExtra("hour24", 7));
+        serviceIntent.putExtra("minute", intent.getIntExtra("minute", 0));
+        serviceIntent.putExtra("reqCode", intent.getIntExtra("reqCode", 9001));
 
         try {
-            context.startActivity(fullIntent);
+            ContextCompat.startForegroundService(context, serviceIntent);
         } catch (Exception ignored) {}
 
         AlarmScheduler.rescheduleFromPrefs(context, false);
@@ -451,27 +400,16 @@ public class AlarmReceiver extends BroadcastReceiver {
 }
 `);
 
-fs.writeFileSync(path.join(javaDir, 'BootReceiver.java'), `package com.sunoalarm.app;
+fs.writeFileSync(path.join(javaDir, 'AlarmService.java'), `package com.sunoalarm.app;
 
-import android.content.BroadcastReceiver;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
-
-public class BootReceiver extends BroadcastReceiver {
-    @Override
-    public void onReceive(Context context, Intent intent) {
-        AlarmScheduler.rescheduleFromPrefs(context, true);
-    }
-}
-`);
-
-fs.writeFileSync(path.join(javaDir, 'AlarmActivity.java'), `package com.sunoalarm.app;
-
-import android.app.NotificationManager;
-import android.content.Context;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
@@ -480,29 +418,35 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
-import android.util.TypedValue;
-import android.view.Gravity;
-import android.view.WindowManager;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.NotificationCompat;
 import java.io.File;
 import java.util.Locale;
 
-public class AlarmActivity extends AppCompatActivity implements TextToSpeech.OnInitListener {
+public class AlarmService extends Service implements TextToSpeech.OnInitListener {
+    public static final String ACTION_START = "com.sunoalarm.app.ACTION_START";
+    public static final String ACTION_STOP = "com.sunoalarm.app.ACTION_STOP";
+    public static final String ACTION_SNOOZE = "com.sunoalarm.app.ACTION_SNOOZE";
+    public static final String CHANNEL_ID = "suno_alarm_fullscreen_v2";
+    public static final int NOTIF_ID = 9001;
+
     private MediaPlayer mediaPlayer;
     private TextToSpeech tts;
     private Vibrator vibrator;
-    private Handler handler = new Handler(Looper.getMainLooper());
-    private String alarmId, alarmTitle, alarmMessage, alarmLang;
+    private PowerManager.WakeLock cpuWakeLock;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    private String alarmId = "";
+    private String alarmTitle = "SunoAlarm";
+    private String alarmMessage = "Alarm time!";
+    private String alarmLang = "hi-IN";
     private boolean isStopping = false;
-    private boolean usingVoiceClip = false;
     private boolean fallbackStarted = false;
 
     private final Runnable speakLoop = new Runnable() {
@@ -517,42 +461,144 @@ public class AlarmActivity extends AppCompatActivity implements TextToSpeech.OnI
     };
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
 
-        if (Build.VERSION.SDK_INT >= 27) {
-            setShowWhenLocked(true);
-            setTurnScreenOn(true);
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = (intent != null && intent.getAction() != null) ? intent.getAction() : ACTION_START;
+
+        if (ACTION_STOP.equals(action)) {
+            cleanup();
+            AlarmActivity.closeIfOpen();
+            stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
         }
-        getWindow().addFlags(
-            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON |
-            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
-            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-        );
 
-        alarmId = getIntent().getStringExtra("id");
-        alarmTitle = getIntent().getStringExtra("title");
-        alarmMessage = getIntent().getStringExtra("message");
-        alarmLang = getIntent().getStringExtra("lang");
-        int h24 = getIntent().getIntExtra("hour24", 7);
-        int min = getIntent().getIntExtra("minute", 0);
+        if (ACTION_SNOOZE.equals(action)) {
+            String useId = (intent != null && intent.getStringExtra("id") != null) ? intent.getStringExtra("id") : alarmId;
+            String useTitle = (intent != null && intent.getStringExtra("title") != null) ? intent.getStringExtra("title") : alarmTitle;
+            String useMsg = (intent != null && intent.getStringExtra("message") != null) ? intent.getStringExtra("message") : alarmMessage;
+            String useLang = (intent != null && intent.getStringExtra("lang") != null) ? intent.getStringExtra("lang") : alarmLang;
+            cleanup();
+            AlarmActivity.closeIfOpen();
+            AlarmScheduler.scheduleSnooze(this, useId, useTitle, useMsg, useLang);
+            stopForeground(true);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
 
-        if (alarmId == null) alarmId = "";
-        if (alarmTitle == null) alarmTitle = "SunoAlarm";
-        if (alarmMessage == null) alarmMessage = "Alarm time!";
-        if (alarmLang == null) alarmLang = "hi-IN";
+        // ACTION_START: trigger audio + TTS + vibration + full-screen/heads-up notification
+        cleanup();
+        isStopping = false;
+        fallbackStarted = false;
+
+        if (intent != null) {
+            String id = intent.getStringExtra("id");
+            String title = intent.getStringExtra("title");
+            String message = intent.getStringExtra("message");
+            String lang = intent.getStringExtra("lang");
+            if (id != null) alarmId = id;
+            if (title != null) alarmTitle = title;
+            if (message != null) alarmMessage = message;
+            if (lang != null) alarmLang = lang;
+        }
+        int h24 = intent != null ? intent.getIntExtra("hour24", 7) : 7;
+        int min = intent != null ? intent.getIntExtra("minute", 0) : 0;
+        int reqCode = intent != null ? intent.getIntExtra("reqCode", 9001) : 9001;
+
+        acquireCpuWakeLock();
 
         File voiceFile = getVoiceClipFile();
-        usingVoiceClip = (voiceFile != null);
+        boolean usingVoiceClip = (voiceFile != null);
 
-        buildUI(h24, min);
+        Notification notif = buildAlarmNotification(h24, min, reqCode, usingVoiceClip);
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        } else {
+            startForeground(NOTIF_ID, notif);
+        }
+
         startVibration();
-
         if (voiceFile != null && startRecordedVoiceLoop(voiceFile)) {
-            // Playing user's recorded voice clip as alarm sound
+            // Playing user's personal recorded voice clip
         } else {
             startDefaultAlarmAndTts();
         }
+
+        return START_NOT_STICKY;
+    }
+
+    private Notification buildAlarmNotification(int h24, int min, int reqCode, boolean usingVoiceClip) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(
+                CHANNEL_ID, "SunoAlarm Active Alarms", NotificationManager.IMPORTANCE_HIGH
+            );
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            ch.setBypassDnd(true);
+            ch.enableVibration(true);
+            ch.setSound(null, null);
+            nm.createNotificationChannel(ch);
+        }
+
+        Intent fullIntent = new Intent(this, AlarmActivity.class);
+        fullIntent.putExtra("id", alarmId);
+        fullIntent.putExtra("title", alarmTitle);
+        fullIntent.putExtra("message", alarmMessage);
+        fullIntent.putExtra("lang", alarmLang);
+        fullIntent.putExtra("hour24", h24);
+        fullIntent.putExtra("minute", min);
+        fullIntent.putExtra("usingVoiceClip", usingVoiceClip);
+        fullIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+
+        PendingIntent fullPi = PendingIntent.getActivity(
+            this, reqCode, fullIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        Intent stopIntent = new Intent(this, AlarmService.class);
+        stopIntent.setAction(ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(
+            this, 9101, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        Intent snoozeIntent = new Intent(this, AlarmService.class);
+        snoozeIntent.setAction(ACTION_SNOOZE);
+        snoozeIntent.putExtra("id", alarmId);
+        snoozeIntent.putExtra("title", alarmTitle);
+        snoozeIntent.putExtra("message", alarmMessage);
+        snoozeIntent.putExtra("lang", alarmLang);
+        PendingIntent snoozePi = PendingIntent.getService(
+            this, 9102, snoozeIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        return new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(alarmTitle)
+            .setContentText(alarmMessage)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(alarmMessage))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setFullScreenIntent(fullPi, true)
+            .setContentIntent(fullPi)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .addAction(0, "STOP ALARM", stopPi)
+            .addAction(0, "SNOOZE 5M", snoozePi)
+            .build();
+    }
+
+    private void acquireCpuWakeLock() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                cpuWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SunoAlarm:ServiceLock");
+                cpuWakeLock.acquire(10 * 60 * 1000L);
+            }
+        } catch (Exception ignored) {}
     }
 
     private File getVoiceClipFile() {
@@ -608,6 +654,172 @@ public class AlarmActivity extends AppCompatActivity implements TextToSpeech.OnI
         if (tts == null) {
             tts = new TextToSpeech(this, this);
         }
+    }
+
+    private void startAlarmAudio() {
+        try {
+            if (mediaPlayer != null) {
+                try { mediaPlayer.stop(); mediaPlayer.release(); } catch (Exception ignored) {}
+                mediaPlayer = null;
+            }
+            Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+            if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+            mediaPlayer = new MediaPlayer();
+            mediaPlayer.setAudioAttributes(
+                new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            );
+            mediaPlayer.setDataSource(this, uri);
+            mediaPlayer.setLooping(true);
+            mediaPlayer.setVolume(0.85f, 0.85f);
+            mediaPlayer.prepare();
+            mediaPlayer.start();
+        } catch (Exception ignored) {}
+    }
+
+    private void startVibration() {
+        try {
+            vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (vibrator != null && vibrator.hasVibrator()) {
+                long[] pattern = new long[]{0, 500, 400};
+                if (Build.VERSION.SDK_INT >= 26) {
+                    vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0));
+                } else {
+                    vibrator.vibrate(pattern, 0);
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    public void onInit(int status) {
+        if (status != TextToSpeech.SUCCESS || isStopping) return;
+        try {
+            tts.setLanguage(Locale.forLanguageTag(alarmLang));
+        } catch (Exception e) {
+            tts.setLanguage(Locale.getDefault());
+        }
+        tts.setSpeechRate(0.95f);
+        tts.setPitch(1.06f);
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String id) { setMusicVol(0.18f); }
+            @Override public void onDone(String id) { setMusicVol(0.85f); }
+            @Override public void onError(String id) { setMusicVol(0.85f); }
+        });
+        handler.postDelayed(speakLoop, 900L);
+    }
+
+    private void setMusicVol(float v) {
+        try { if (mediaPlayer != null) mediaPlayer.setVolume(v, v); } catch (Exception ignored) {}
+    }
+
+    private void cleanup() {
+        isStopping = true;
+        handler.removeCallbacksAndMessages(null);
+        try { if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } } catch (Exception ignored) {}
+        try { if (mediaPlayer != null) { mediaPlayer.stop(); mediaPlayer.release(); mediaPlayer = null; } } catch (Exception ignored) {}
+        try { if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) {}
+        try { if (cpuWakeLock != null && cpuWakeLock.isHeld()) cpuWakeLock.release(); cpuWakeLock = null; } catch (Exception ignored) {}
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancel(NOTIF_ID);
+    }
+
+    @Override
+    public void onDestroy() {
+        cleanup();
+        super.onDestroy();
+    }
+}
+`);
+
+fs.writeFileSync(path.join(javaDir, 'BootReceiver.java'), `package com.sunoalarm.app;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+public class BootReceiver extends BroadcastReceiver {
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        AlarmScheduler.rescheduleFromPrefs(context, true);
+    }
+}
+`);
+
+fs.writeFileSync(path.join(javaDir, 'AlarmActivity.java'), `package com.sunoalarm.app;
+
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import androidx.appcompat.app.AppCompatActivity;
+import java.util.Locale;
+
+public class AlarmActivity extends AppCompatActivity {
+    private static AlarmActivity activeInstance;
+
+    private String alarmId, alarmTitle, alarmMessage, alarmLang;
+    private boolean usingVoiceClip = false;
+
+    public static void closeIfOpen() {
+        final AlarmActivity inst = activeInstance;
+        if (inst != null) {
+            inst.runOnUiThread(() -> {
+                try { inst.finishAndRemoveTask(); } catch (Exception ignored) {}
+            });
+        }
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        activeInstance = this;
+
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        }
+        getWindow().addFlags(
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON |
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
+            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+        );
+
+        renderFromIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        renderFromIntent(intent);
+    }
+
+    private void renderFromIntent(Intent intent) {
+        alarmId = intent.getStringExtra("id");
+        alarmTitle = intent.getStringExtra("title");
+        alarmMessage = intent.getStringExtra("message");
+        alarmLang = intent.getStringExtra("lang");
+        usingVoiceClip = intent.getBooleanExtra("usingVoiceClip", false);
+        int h24 = intent.getIntExtra("hour24", 7);
+        int min = intent.getIntExtra("minute", 0);
+
+        if (alarmId == null) alarmId = "";
+        if (alarmTitle == null) alarmTitle = "SunoAlarm";
+        if (alarmMessage == null) alarmMessage = "Alarm time!";
+        if (alarmLang == null) alarmLang = "hi-IN";
+
+        buildUI(h24, min);
     }
 
     private void buildUI(int h24, int min) {
@@ -700,95 +912,37 @@ public class AlarmActivity extends AppCompatActivity implements TextToSpeech.OnI
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
     }
 
-    private void startAlarmAudio() {
-        try {
-            if (mediaPlayer != null) {
-                try { mediaPlayer.stop(); mediaPlayer.release(); } catch (Exception ignored) {}
-                mediaPlayer = null;
-            }
-            Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-            if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-            mediaPlayer = new MediaPlayer();
-            mediaPlayer.setAudioAttributes(
-                new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            );
-            mediaPlayer.setDataSource(this, uri);
-            mediaPlayer.setLooping(true);
-            mediaPlayer.setVolume(0.85f, 0.85f);
-            mediaPlayer.prepare();
-            mediaPlayer.start();
-        } catch (Exception ignored) {}
-    }
-
-    private void startVibration() {
-        try {
-            vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            if (vibrator != null && vibrator.hasVibrator()) {
-                long[] pattern = new long[]{0, 500, 400};
-                if (Build.VERSION.SDK_INT >= 26) {
-                    vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0));
-                } else {
-                    vibrator.vibrate(pattern, 0);
-                }
-            }
-        } catch (Exception ignored) {}
-    }
-
-    @Override
-    public void onInit(int status) {
-        if (status != TextToSpeech.SUCCESS || isStopping) return;
-        try {
-            tts.setLanguage(Locale.forLanguageTag(alarmLang));
-        } catch (Exception e) {
-            tts.setLanguage(Locale.getDefault());
-        }
-        tts.setSpeechRate(0.95f);
-        tts.setPitch(1.06f);
-        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-            @Override public void onStart(String id) { setMusicVol(0.18f); }
-            @Override public void onDone(String id) { setMusicVol(0.85f); }
-            @Override public void onError(String id) { setMusicVol(0.85f); }
-        });
-        handler.postDelayed(speakLoop, 1000L);
-    }
-
-    private void setMusicVol(float v) {
-        try { if (mediaPlayer != null) mediaPlayer.setVolume(v, v); } catch (Exception ignored) {}
-    }
-
-    private void cleanup() {
-        isStopping = true;
-        handler.removeCallbacksAndMessages(null);
-        try { if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } } catch (Exception ignored) {}
-        try { if (mediaPlayer != null) { mediaPlayer.stop(); mediaPlayer.release(); mediaPlayer = null; } } catch (Exception ignored) {}
-        try { if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) {}
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (nm != null) nm.cancel(AlarmReceiver.NOTIF_ID);
-    }
-
     private void dismissAlarm() {
-        cleanup();
+        try {
+            Intent stopIntent = new Intent(this, AlarmService.class);
+            stopIntent.setAction(AlarmService.ACTION_STOP);
+            startService(stopIntent);
+        } catch (Exception ignored) {}
         finishAndRemoveTask();
     }
 
     private void snoozeAlarm() {
-        cleanup();
-        AlarmScheduler.scheduleSnooze(this, alarmId, alarmTitle, alarmMessage, alarmLang);
+        try {
+            Intent snoozeIntent = new Intent(this, AlarmService.class);
+            snoozeIntent.setAction(AlarmService.ACTION_SNOOZE);
+            snoozeIntent.putExtra("id", alarmId);
+            snoozeIntent.putExtra("title", alarmTitle);
+            snoozeIntent.putExtra("message", alarmMessage);
+            snoozeIntent.putExtra("lang", alarmLang);
+            startService(snoozeIntent);
+        } catch (Exception ignored) {}
         finishAndRemoveTask();
     }
 
     @Override
     protected void onDestroy() {
-        cleanup();
+        if (activeInstance == this) activeInstance = null;
         super.onDestroy();
     }
 }
 `);
 
-// 3. Patch AndroidManifest.xml with Full-Screen Alarm + Mic + Speech Recognition Permissions
+// 3. Patch AndroidManifest.xml with Foreground Service + Full-Screen Alarm + Mic + Speech Permissions
 const manifestPath = path.join('android', 'app', 'src', 'main', 'AndroidManifest.xml');
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 
@@ -796,6 +950,8 @@ const permissions = `
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -811,6 +967,11 @@ const permissions = `
 `;
 
 const components = `
+        <service
+            android:name=".AlarmService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <activity
             android:name=".AlarmActivity"
             android:exported="false"
@@ -837,7 +998,7 @@ const components = `
 if (!manifest.includes('USE_FULL_SCREEN_INTENT')) {
   manifest = manifest.replace('<application', permissions + '\n    <application');
 }
-if (!manifest.includes('AlarmActivity')) {
+if (!manifest.includes('AlarmService')) {
   manifest = manifest.replace('</application>', components + '\n    </application>');
 }
 fs.writeFileSync(manifestPath, manifest);
