@@ -131,13 +131,20 @@ public class MainActivity extends BridgeActivity {
 
 fs.writeFileSync(path.join(javaDir, 'SunoAlarmPlugin.java'), `package com.sunoalarm.app;
 
+import android.app.Activity;
+import android.content.Intent;
+import android.speech.RecognizerIntent;
 import android.util.Base64;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
 
 @CapacitorPlugin(name = "SunoAlarm")
 public class SunoAlarmPlugin extends Plugin {
@@ -177,6 +184,39 @@ public class SunoAlarmPlugin extends Plugin {
             } catch (Exception ignored) {}
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void listenSpeech(PluginCall call) {
+        String lang = call.getString("lang", "hi-IN");
+        String prompt = call.getString("prompt", "Speak your alarm...");
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        if (lang != null && !lang.isEmpty()) {
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
+        }
+        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, prompt);
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3);
+        try {
+            startActivityForResult(call, intent, "handleSpeechResult");
+        } catch (Exception e) {
+            call.reject("Speech recognition unavailable");
+        }
+    }
+
+    @ActivityCallback
+    private void handleSpeechResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+            ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            String text = (matches != null && !matches.isEmpty()) ? matches.get(0) : "";
+            JSObject ret = new JSObject();
+            ret.put("text", text);
+            call.resolve(ret);
+        } else {
+            call.reject("Cancelled");
+        }
     }
 }
 `);
@@ -748,7 +788,7 @@ public class AlarmActivity extends AppCompatActivity implements TextToSpeech.OnI
 }
 `);
 
-// 3. Patch AndroidManifest.xml with Full-Screen Alarm + Mic Audio Permissions
+// 3. Patch AndroidManifest.xml with Full-Screen Alarm + Mic + Speech Recognition Permissions
 const manifestPath = path.join('android', 'app', 'src', 'main', 'AndroidManifest.xml');
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 
@@ -762,6 +802,12 @@ const permissions = `
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
 `;
 
 const components = `
