@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-// 1. Ensure www/index.html exists and inject Native Capacitor Alarm + Voice Clip Bridge
+// 1. Ensure www/index.html exists and inject Native Capacitor Alarm + Voice + MP3 + Mode Bridge
 fs.mkdirSync('www', { recursive: true });
 if (fs.existsSync('index.html') && !fs.existsSync('www/index.html')) {
   fs.copyFileSync('index.html', 'www/index.html');
@@ -31,14 +31,29 @@ if (fs.existsSync('www/index.html')) {
       });
     }
 
+    window._syncNativeAlarmMode = function(mode) {
+      try {
+        const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SunoAlarm;
+        if (P && typeof P.setAlarmMode === 'function') {
+          P.setAlarmMode({ mode: mode || 'normal' });
+        }
+      } catch (e) {}
+    };
+
     const _origDbPut = DB.put;
     DB.put = async function(store, val) {
       const res = await _origDbPut(store, val);
       try {
         const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SunoAlarm;
-        if (P && store === 'recordings' && val && val.id && val.blob) {
-          const b64 = await _blobToBase64(val.blob);
-          await P.saveVoiceClip({ id: val.id, audioBase64: b64 });
+        if (P && val && val.id && val.blob) {
+          if (store === 'recordings') {
+            const b64 = await _blobToBase64(val.blob);
+            await P.saveVoiceClip({ id: val.id, audioBase64: b64 });
+          } else if (store === 'customAudio') {
+            const b64 = await _blobToBase64(val.blob);
+            const ext = String(val.ext || 'mp3').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'mp3';
+            await P.saveCustomAudio({ id: val.id, audioBase64: b64, ext });
+          }
         }
       } catch (e) {}
       return res;
@@ -49,8 +64,9 @@ if (fs.existsSync('www/index.html')) {
       const res = await _origDbDel(store, id);
       try {
         const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SunoAlarm;
-        if (P && store === 'recordings' && id) {
-          await P.deleteVoiceClip({ id });
+        if (P && id) {
+          if (store === 'recordings') await P.deleteVoiceClip({ id });
+          else if (store === 'customAudio') await P.deleteCustomAudio({ id });
         }
       } catch (e) {}
       return res;
@@ -71,11 +87,20 @@ if (fs.existsSync('www/index.html')) {
       try {
         const P = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SunoAlarm;
         if (!P) return;
+        window._syncNativeAlarmMode(localStorage.getItem('suno_alarm_mode') || 'normal');
         const recs = await DB.getAll('recordings');
         for (const r of recs) {
           if (r && r.id && r.blob) {
             const b64 = await _blobToBase64(r.blob);
             await P.saveVoiceClip({ id: r.id, audioBase64: b64 });
+          }
+        }
+        const mp3s = await DB.getAll('customAudio');
+        for (const m of mp3s) {
+          if (m && m.id && m.blob) {
+            const b64 = await _blobToBase64(m.blob);
+            const ext = String(m.ext || 'mp3').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'mp3';
+            await P.saveCustomAudio({ id: m.id, audioBase64: b64, ext });
           }
         }
       } catch (e) {}
@@ -132,7 +157,9 @@ public class MainActivity extends BridgeActivity {
 fs.writeFileSync(path.join(javaDir, 'SunoAlarmPlugin.java'), `package com.sunoalarm.app;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.speech.RecognizerIntent;
 import android.util.Base64;
 import androidx.activity.result.ActivityResult;
@@ -152,6 +179,14 @@ public class SunoAlarmPlugin extends Plugin {
     public void syncAlarms(PluginCall call) {
         String json = call.getString("alarmsJson", "[]");
         AlarmScheduler.saveAndScheduleAll(getContext(), json);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setAlarmMode(PluginCall call) {
+        String mode = call.getString("mode", "normal");
+        SharedPreferences sp = getContext().getSharedPreferences("suno_alarm_native_prefs", Context.MODE_PRIVATE);
+        sp.edit().putString("alarm_mode", mode).apply();
         call.resolve();
     }
 
@@ -181,6 +216,51 @@ public class SunoAlarmPlugin extends Plugin {
                 String safeId = id.replaceAll("[^a-zA-Z0-9_-]", "_");
                 File f = new File(getContext().getFilesDir(), "voice_" + safeId + ".webm");
                 if (f.exists()) f.delete();
+            } catch (Exception ignored) {}
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void saveCustomAudio(PluginCall call) {
+        String id = call.getString("id", "");
+        String audioBase64 = call.getString("audioBase64", "");
+        String ext = call.getString("ext", "mp3");
+        if (id != null && !id.isEmpty() && audioBase64 != null && !audioBase64.isEmpty()) {
+            try {
+                String safeId = id.replaceAll("[^a-zA-Z0-9_-]", "_");
+                String safeExt = (ext != null ? ext.replaceAll("[^a-zA-Z0-9]", "").toLowerCase() : "mp3");
+                if (safeExt.isEmpty()) safeExt = "mp3";
+                File dir = getContext().getFilesDir();
+                File[] existing = dir.listFiles();
+                if (existing != null) {
+                    for (File f : existing) {
+                        if (f.getName().startsWith("custom_" + safeId + ".")) f.delete();
+                    }
+                }
+                byte[] bytes = Base64.decode(audioBase64, Base64.DEFAULT);
+                File outFile = new File(dir, "custom_" + safeId + "." + safeExt);
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    fos.write(bytes);
+                    fos.flush();
+                }
+            } catch (Exception ignored) {}
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void deleteCustomAudio(PluginCall call) {
+        String id = call.getString("id", "");
+        if (id != null && !id.isEmpty()) {
+            try {
+                String safeId = id.replaceAll("[^a-zA-Z0-9_-]", "_");
+                File[] existing = getContext().getFilesDir().listFiles();
+                if (existing != null) {
+                    for (File f : existing) {
+                        if (f.getName().startsWith("custom_" + safeId + ".")) f.delete();
+                    }
+                }
             } catch (Exception ignored) {}
         }
         call.resolve();
@@ -276,12 +356,13 @@ public class AlarmScheduler {
                 String title = a.optString("title", "Voice Alarm");
                 String message = a.optString("message", "Alarm time!");
                 String lang = a.optString("lang", "hi-IN");
+                String sound = a.optString("sound", "marimba");
 
                 long triggerAt = computeNextTrigger(hour24, minute, days);
                 if (triggerAt <= 0) continue;
 
                 int reqCode = Math.abs(id.hashCode() % 80000) + 100;
-                scheduleExact(ctx, am, reqCode, triggerAt, id, title, message, lang, hour24, minute);
+                scheduleExact(ctx, am, reqCode, triggerAt, id, title, message, lang, sound, hour24, minute);
                 newCodes.add(String.valueOf(reqCode));
             }
         } catch (Exception ignored) {}
@@ -289,7 +370,7 @@ public class AlarmScheduler {
         sp.edit().putStringSet(KEY_CODES, newCodes).apply();
     }
 
-    public static void scheduleSnooze(Context ctx, String id, String title, String message, String lang) {
+    public static void scheduleSnooze(Context ctx, String id, String title, String message, String lang, String sound) {
         AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
         long triggerAt = System.currentTimeMillis() + (5 * 60 * 1000L);
@@ -299,18 +380,22 @@ public class AlarmScheduler {
         String cleanTitle = (title != null && title.endsWith("(Snooze)")) ? title : ((title != null ? title : "SunoAlarm") + " (Snooze)");
         scheduleExact(
             ctx, am, 99991, triggerAt, useId,
-            cleanTitle, message != null ? message : "Alarm time!", lang != null ? lang : "hi-IN",
+            cleanTitle,
+            message != null ? message : "Alarm time!",
+            lang != null ? lang : "hi-IN",
+            sound != null ? sound : "marimba",
             cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE)
         );
     }
 
     private static void scheduleExact(Context ctx, AlarmManager am, int reqCode, long triggerAt,
-                                      String id, String title, String message, String lang, int h24, int min) {
+                                      String id, String title, String message, String lang, String sound, int h24, int min) {
         Intent intent = new Intent(ctx, AlarmReceiver.class);
         intent.putExtra("id", id);
         intent.putExtra("title", title);
         intent.putExtra("message", message);
         intent.putExtra("lang", lang);
+        intent.putExtra("sound", sound);
         intent.putExtra("hour24", h24);
         intent.putExtra("minute", min);
         intent.putExtra("reqCode", reqCode);
@@ -387,6 +472,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         serviceIntent.putExtra("title", intent.getStringExtra("title"));
         serviceIntent.putExtra("message", intent.getStringExtra("message"));
         serviceIntent.putExtra("lang", intent.getStringExtra("lang"));
+        serviceIntent.putExtra("sound", intent.getStringExtra("sound"));
         serviceIntent.putExtra("hour24", intent.getIntExtra("hour24", 7));
         serviceIntent.putExtra("minute", intent.getIntExtra("minute", 0));
         serviceIntent.putExtra("reqCode", intent.getIntExtra("reqCode", 9001));
@@ -409,6 +495,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
@@ -427,13 +514,14 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import androidx.core.app.NotificationCompat;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.util.Locale;
 
 public class AlarmService extends Service implements TextToSpeech.OnInitListener {
     public static final String ACTION_START = "com.sunoalarm.app.ACTION_START";
     public static final String ACTION_STOP = "com.sunoalarm.app.ACTION_STOP";
     public static final String ACTION_SNOOZE = "com.sunoalarm.app.ACTION_SNOOZE";
-    public static final String CHANNEL_ID = "suno_alarm_fullscreen_v2";
+    public static final String CHANNEL_ID = "suno_alarm_fullscreen_v3";
     public static final int NOTIF_ID = 9001;
 
     private MediaPlayer mediaPlayer;
@@ -446,6 +534,7 @@ public class AlarmService extends Service implements TextToSpeech.OnInitListener
     private String alarmTitle = "SunoAlarm";
     private String alarmMessage = "Alarm time!";
     private String alarmLang = "hi-IN";
+    private String alarmSound = "marimba";
     private boolean isStopping = false;
     private boolean fallbackStarted = false;
 
@@ -482,15 +571,15 @@ public class AlarmService extends Service implements TextToSpeech.OnInitListener
             String useTitle = (intent != null && intent.getStringExtra("title") != null) ? intent.getStringExtra("title") : alarmTitle;
             String useMsg = (intent != null && intent.getStringExtra("message") != null) ? intent.getStringExtra("message") : alarmMessage;
             String useLang = (intent != null && intent.getStringExtra("lang") != null) ? intent.getStringExtra("lang") : alarmLang;
+            String useSound = (intent != null && intent.getStringExtra("sound") != null) ? intent.getStringExtra("sound") : alarmSound;
             cleanup();
             AlarmActivity.closeIfOpen();
-            AlarmScheduler.scheduleSnooze(this, useId, useTitle, useMsg, useLang);
+            AlarmScheduler.scheduleSnooze(this, useId, useTitle, useMsg, useLang, useSound);
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
         }
 
-        // ACTION_START: trigger audio + TTS + vibration + full-screen/heads-up notification
         cleanup();
         isStopping = false;
         fallbackStarted = false;
@@ -500,38 +589,50 @@ public class AlarmService extends Service implements TextToSpeech.OnInitListener
             String title = intent.getStringExtra("title");
             String message = intent.getStringExtra("message");
             String lang = intent.getStringExtra("lang");
+            String sound = intent.getStringExtra("sound");
             if (id != null) alarmId = id;
             if (title != null) alarmTitle = title;
             if (message != null) alarmMessage = message;
             if (lang != null) alarmLang = lang;
+            if (sound != null && !sound.isEmpty()) alarmSound = sound;
         }
         int h24 = intent != null ? intent.getIntExtra("hour24", 7) : 7;
         int min = intent != null ? intent.getIntExtra("minute", 0) : 0;
         int reqCode = intent != null ? intent.getIntExtra("reqCode", 9001) : 9001;
 
+        SharedPreferences sp = getSharedPreferences("suno_alarm_native_prefs", Context.MODE_PRIVATE);
+        String mode = sp.getString("alarm_mode", "normal");
+        boolean allowSound = "normal".equals(mode) || "sound".equals(mode);
+        boolean allowVibrate = "normal".equals(mode) || "vibrate".equals(mode);
+
         acquireCpuWakeLock();
 
         File voiceFile = getVoiceClipFile();
-        boolean usingVoiceClip = (voiceFile != null);
+        boolean usingVoiceClip = allowSound && (voiceFile != null);
 
-        Notification notif = buildAlarmNotification(h24, min, reqCode, usingVoiceClip);
+        Notification notif = buildAlarmNotification(h24, min, reqCode, usingVoiceClip, mode);
         if (Build.VERSION.SDK_INT >= 29) {
             startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         } else {
             startForeground(NOTIF_ID, notif);
         }
 
-        startVibration();
-        if (voiceFile != null && startRecordedVoiceLoop(voiceFile)) {
-            // Playing user's personal recorded voice clip
-        } else {
-            startDefaultAlarmAndTts();
+        if (allowVibrate) {
+            startVibration();
+        }
+
+        if (allowSound) {
+            if (voiceFile != null && startRecordedVoiceLoop(voiceFile)) {
+                // Playing personal voice clip
+            } else {
+                startAlarmToneAndTts();
+            }
         }
 
         return START_NOT_STICKY;
     }
 
-    private Notification buildAlarmNotification(int h24, int min, int reqCode, boolean usingVoiceClip) {
+    private Notification buildAlarmNotification(int h24, int min, int reqCode, boolean usingVoiceClip, String mode) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(
@@ -539,7 +640,7 @@ public class AlarmService extends Service implements TextToSpeech.OnInitListener
             );
             ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             ch.setBypassDnd(true);
-            ch.enableVibration(true);
+            ch.enableVibration(false);
             ch.setSound(null, null);
             nm.createNotificationChannel(ch);
         }
@@ -549,9 +650,11 @@ public class AlarmService extends Service implements TextToSpeech.OnInitListener
         fullIntent.putExtra("title", alarmTitle);
         fullIntent.putExtra("message", alarmMessage);
         fullIntent.putExtra("lang", alarmLang);
+        fullIntent.putExtra("sound", alarmSound);
         fullIntent.putExtra("hour24", h24);
         fullIntent.putExtra("minute", min);
         fullIntent.putExtra("usingVoiceClip", usingVoiceClip);
+        fullIntent.putExtra("alarmMode", mode);
         fullIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 
         PendingIntent fullPi = PendingIntent.getActivity(
@@ -570,6 +673,7 @@ public class AlarmService extends Service implements TextToSpeech.OnInitListener
         snoozeIntent.putExtra("title", alarmTitle);
         snoozeIntent.putExtra("message", alarmMessage);
         snoozeIntent.putExtra("lang", alarmLang);
+        snoozeIntent.putExtra("sound", alarmSound);
         PendingIntent snoozePi = PendingIntent.getService(
             this, 9102, snoozeIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
@@ -608,6 +712,20 @@ public class AlarmService extends Service implements TextToSpeech.OnInitListener
         return (f.exists() && f.length() > 0) ? f : null;
     }
 
+    private File getCustomAudioFile(String soundId) {
+        if (soundId == null || !soundId.startsWith("mp3_")) return null;
+        String safeId = soundId.replaceAll("[^a-zA-Z0-9_-]", "_");
+        File[] files = getFilesDir().listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (f.getName().startsWith("custom_" + safeId + ".") && f.length() > 0) {
+                    return f;
+                }
+            }
+        }
+        return null;
+    }
+
     private boolean startRecordedVoiceLoop(File voiceFile) {
         try {
             playVoiceFileOnce(voiceFile);
@@ -619,64 +737,218 @@ public class AlarmService extends Service implements TextToSpeech.OnInitListener
 
     private void playVoiceFileOnce(File voiceFile) throws Exception {
         if (isStopping) return;
-        if (mediaPlayer != null) {
-            try { mediaPlayer.stop(); mediaPlayer.release(); } catch (Exception ignored) {}
-            mediaPlayer = null;
-        }
+        releasePlayer();
         mediaPlayer = new MediaPlayer();
-        mediaPlayer.setAudioAttributes(
-            new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-        );
+        mediaPlayer.setAudioAttributes(alarmAudioAttrs());
         mediaPlayer.setDataSource(voiceFile.getAbsolutePath());
         mediaPlayer.setVolume(1.0f, 1.0f);
         mediaPlayer.setOnCompletionListener(mp -> {
             if (!isStopping) {
                 handler.postDelayed(() -> {
-                    try { playVoiceFileOnce(voiceFile); } catch (Exception ignored) { startDefaultAlarmAndTts(); }
+                    try { playVoiceFileOnce(voiceFile); } catch (Exception ignored) { startAlarmToneAndTts(); }
                 }, 1200L);
             }
         });
         mediaPlayer.setOnErrorListener((mp, what, extra) -> {
-            startDefaultAlarmAndTts();
+            startAlarmToneAndTts();
             return true;
         });
         mediaPlayer.prepare();
         mediaPlayer.start();
     }
 
-    private void startDefaultAlarmAndTts() {
+    private void startAlarmToneAndTts() {
         if (isStopping || fallbackStarted) return;
         fallbackStarted = true;
-        startAlarmAudio();
+        startSelectedAudio();
         if (tts == null) {
             tts = new TextToSpeech(this, this);
         }
     }
 
-    private void startAlarmAudio() {
+    private AudioAttributes alarmAudioAttrs() {
+        return new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+    }
+
+    private void releasePlayer() {
+        if (mediaPlayer != null) {
+            try { mediaPlayer.stop(); } catch (Exception ignored) {}
+            try { mediaPlayer.release(); } catch (Exception ignored) {}
+            mediaPlayer = null;
+        }
+    }
+
+    private void startSelectedAudio() {
+        File customMp3 = getCustomAudioFile(alarmSound);
+        if (customMp3 != null && playLoopingFile(customMp3, 0.90f)) return;
+
+        File builtInWav = getOrCreateBuiltInTone(alarmSound);
+        if (builtInWav != null && playLoopingFile(builtInWav, 0.88f)) return;
+
+        playSystemFallbackRingtone();
+    }
+
+    private boolean playLoopingFile(File file, float vol) {
         try {
-            if (mediaPlayer != null) {
-                try { mediaPlayer.stop(); mediaPlayer.release(); } catch (Exception ignored) {}
-                mediaPlayer = null;
-            }
+            releasePlayer();
+            mediaPlayer = new MediaPlayer();
+            mediaPlayer.setAudioAttributes(alarmAudioAttrs());
+            mediaPlayer.setDataSource(file.getAbsolutePath());
+            mediaPlayer.setLooping(true);
+            mediaPlayer.setVolume(vol, vol);
+            mediaPlayer.setOnErrorListener((mp, what, extra) -> {
+                playSystemFallbackRingtone();
+                return true;
+            });
+            mediaPlayer.prepare();
+            mediaPlayer.start();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void playSystemFallbackRingtone() {
+        try {
+            releasePlayer();
             Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
             if (uri == null) uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
             mediaPlayer = new MediaPlayer();
-            mediaPlayer.setAudioAttributes(
-                new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            );
+            mediaPlayer.setAudioAttributes(alarmAudioAttrs());
             mediaPlayer.setDataSource(this, uri);
             mediaPlayer.setLooping(true);
             mediaPlayer.setVolume(0.85f, 0.85f);
             mediaPlayer.prepare();
             mediaPlayer.start();
         } catch (Exception ignored) {}
+    }
+
+    private File getOrCreateBuiltInTone(String toneId) {
+        String id = (toneId != null && !toneId.isEmpty() && !toneId.startsWith("mp3_")) ? toneId : "marimba";
+        String safe = id.replaceAll("[^a-zA-Z0-9_-]", "");
+        if (safe.isEmpty()) safe = "marimba";
+        File wav = new File(getCacheDir(), "suno_tone_" + safe + "_v1.wav");
+        if (wav.exists() && wav.length() > 1000) return wav;
+        try {
+            int sr = 16000;
+            double dur = 3.0;
+            if ("twinbell".equals(safe)) dur = 1.6;
+            else if ("digital".equals(safe)) dur = 1.2;
+            else if ("zen".equals(safe)) dur = 3.8;
+            else if ("kalimba".equals(safe) || "guitar".equals(safe)) dur = 2.6;
+
+            int total = (int) (sr * dur);
+            double[] buf = new double[total];
+
+            if ("reflection".equals(safe)) {
+                double[] f = {523.25, 659.25, 987.77, 783.99, 659.25, 587.33, 783.99, 1046.50, 880.0};
+                double[] t = {0.0, 0.25, 0.50, 0.75, 1.0, 1.45, 1.70, 1.95, 2.25};
+                for (int k = 0; k < f.length; k++) addNote(buf, sr, f[k], t[k], 0.9, 0.34, 4.2, 0.25);
+            } else if ("kalimba".equals(safe)) {
+                double[] f = {440.0, 523.25, 659.25, 783.99, 659.25, 587.33, 523.25, 392.0};
+                for (int k = 0; k < f.length; k++) addNote(buf, sr, f[k], k * 0.30, 0.55, 0.36, 5.5, 0.20);
+            } else if ("twinbell".equals(safe)) {
+                for (int k = 0; k < 12; k++) {
+                    double st = 0.04 + k * 0.062;
+                    addNote(buf, sr, 1640.0, st, 0.14, 0.22, 18.0, 0.0);
+                    addNote(buf, sr, 2410.0, st, 0.14, 0.16, 18.0, 0.0);
+                    addNote(buf, sr, 3180.0, st, 0.12, 0.10, 20.0, 0.0);
+                }
+            } else if ("guitar".equals(safe)) {
+                double[] f = {196.0, 246.94, 293.66, 392.0, 493.88, 392.0, 293.66, 246.94};
+                for (int k = 0; k < f.length; k++) addNote(buf, sr, f[k], k * 0.26, 1.1, 0.28, 3.2, 0.35);
+            } else if ("piano".equals(safe)) {
+                double[] c1 = {261.63, 329.63, 392.0, 493.88};
+                double[] c2 = {196.0, 293.66, 392.0, 493.88};
+                for (int k = 0; k < c1.length; k++) addNote(buf, sr, c1[k], 0.05 + k * 0.09, 1.3, 0.20, 2.4, 0.22);
+                for (int k = 0; k < c2.length; k++) addNote(buf, sr, c2[k], 1.50 + k * 0.09, 1.3, 0.20, 2.4, 0.22);
+            } else if ("zen".equals(safe)) {
+                addNote(buf, sr, 261.63, 0.05, 3.4, 0.36, 1.2, 0.28);
+                addNote(buf, sr, 392.00, 0.65, 2.8, 0.24, 1.4, 0.20);
+                addNote(buf, sr, 523.25, 1.30, 2.2, 0.18, 1.6, 0.15);
+            } else if ("digital".equals(safe)) {
+                double[] offs = {0.04, 0.17, 0.30, 0.43};
+                for (double off : offs) {
+                    int s0 = (int) (off * sr);
+                    int s1 = Math.min(total, s0 + (int) (0.08 * sr));
+                    for (int i = s0; i < s1; i++) {
+                        double env = Math.min(1.0, (i - s0) / 80.0) * Math.min(1.0, (s1 - i) / 80.0);
+                        double tSec = (i - s0) / (double) sr;
+                        double sq = Math.sin(2.0 * Math.PI * 2048.0 * tSec) >= 0 ? 1.0 : -1.0;
+                        buf[i] += sq * 0.26 * env;
+                    }
+                }
+            } else {
+                // marimba default
+                double[] f = {523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 523.25, 587.33, 783.99, 880.0, 1046.50};
+                double[] t = {0.0, 0.22, 0.44, 0.66, 0.88, 1.10, 1.32, 1.54, 1.92, 2.14, 2.36, 2.58};
+                for (int k = 0; k < f.length; k++) addNote(buf, sr, f[k], t[k], 0.48, 0.38, 6.8, 0.14);
+            }
+
+            writeWav(wav, buf, sr);
+            return wav;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void addNote(double[] buf, int sr, double freq, double startSec, double durSec, double amp, double decay, double harm) {
+        int s0 = Math.max(0, (int) (startSec * sr));
+        int s1 = Math.min(buf.length, s0 + (int) (durSec * sr));
+        for (int i = s0; i < s1; i++) {
+            double t = (i - s0) / (double) sr;
+            double attack = t < 0.008 ? (t / 0.008) : 1.0;
+            double env = attack * Math.exp(-decay * t);
+            double wave = Math.sin(2.0 * Math.PI * freq * t);
+            if (harm > 0.0) {
+                wave += harm * Math.sin(2.0 * Math.PI * (freq * 2.0) * t) * Math.exp(-decay * 1.5 * t);
+            }
+            buf[i] += wave * amp * env;
+        }
+    }
+
+    private void writeWav(File file, double[] buf, int sr) throws Exception {
+        int dataSize = buf.length * 2;
+        byte[] out = new byte[44 + dataSize];
+        out[0]='R'; out[1]='I'; out[2]='F'; out[3]='F';
+        putIntLE(out, 4, 36 + dataSize);
+        out[8]='W'; out[9]='A'; out[10]='V'; out[11]='E';
+        out[12]='f'; out[13]='m'; out[14]='t'; out[15]=' ';
+        putIntLE(out, 16, 16);
+        putShortLE(out, 20, 1);
+        putShortLE(out, 22, 1);
+        putIntLE(out, 24, sr);
+        putIntLE(out, 28, sr * 2);
+        putShortLE(out, 32, 2);
+        putShortLE(out, 34, 16);
+        out[36]='d'; out[37]='a'; out[38]='t'; out[39]='a';
+        putIntLE(out, 40, dataSize);
+        int idx = 44;
+        for (double v : buf) {
+            double c = Math.max(-0.92, Math.min(0.92, v));
+            short s = (short) (c * 32767.0);
+            out[idx++] = (byte) (s & 0xff);
+            out[idx++] = (byte) ((s >> 8) & 0xff);
+        }
+        try (FileOutputStream fos = new FileOutputStream(file)) {
+            fos.write(out);
+            fos.flush();
+        }
+    }
+
+    private void putIntLE(byte[] b, int off, int v) {
+        b[off] = (byte) (v & 0xff);
+        b[off + 1] = (byte) ((v >> 8) & 0xff);
+        b[off + 2] = (byte) ((v >> 16) & 0xff);
+        b[off + 3] = (byte) ((v >> 24) & 0xff);
+    }
+
+    private void putShortLE(byte[] b, int off, int v) {
+        b[off] = (byte) (v & 0xff);
+        b[off + 1] = (byte) ((v >> 8) & 0xff);
     }
 
     private void startVibration() {
@@ -705,8 +977,8 @@ public class AlarmService extends Service implements TextToSpeech.OnInitListener
         tts.setPitch(1.06f);
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String id) { setMusicVol(0.18f); }
-            @Override public void onDone(String id) { setMusicVol(0.85f); }
-            @Override public void onError(String id) { setMusicVol(0.85f); }
+            @Override public void onDone(String id) { setMusicVol(0.88f); }
+            @Override public void onError(String id) { setMusicVol(0.88f); }
         });
         handler.postDelayed(speakLoop, 900L);
     }
@@ -719,7 +991,7 @@ public class AlarmService extends Service implements TextToSpeech.OnInitListener
         isStopping = true;
         handler.removeCallbacksAndMessages(null);
         try { if (tts != null) { tts.stop(); tts.shutdown(); tts = null; } } catch (Exception ignored) {}
-        try { if (mediaPlayer != null) { mediaPlayer.stop(); mediaPlayer.release(); mediaPlayer = null; } } catch (Exception ignored) {}
+        releasePlayer();
         try { if (vibrator != null) vibrator.cancel(); } catch (Exception ignored) {}
         try { if (cpuWakeLock != null && cpuWakeLock.isHeld()) cpuWakeLock.release(); cpuWakeLock = null; } catch (Exception ignored) {}
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -768,7 +1040,7 @@ import java.util.Locale;
 public class AlarmActivity extends AppCompatActivity {
     private static AlarmActivity activeInstance;
 
-    private String alarmId, alarmTitle, alarmMessage, alarmLang;
+    private String alarmId, alarmTitle, alarmMessage, alarmLang, alarmSound, alarmMode;
     private boolean usingVoiceClip = false;
 
     public static void closeIfOpen() {
@@ -810,6 +1082,8 @@ public class AlarmActivity extends AppCompatActivity {
         alarmTitle = intent.getStringExtra("title");
         alarmMessage = intent.getStringExtra("message");
         alarmLang = intent.getStringExtra("lang");
+        alarmSound = intent.getStringExtra("sound");
+        alarmMode = intent.getStringExtra("alarmMode");
         usingVoiceClip = intent.getBooleanExtra("usingVoiceClip", false);
         int h24 = intent.getIntExtra("hour24", 7);
         int min = intent.getIntExtra("minute", 0);
@@ -818,6 +1092,8 @@ public class AlarmActivity extends AppCompatActivity {
         if (alarmTitle == null) alarmTitle = "SunoAlarm";
         if (alarmMessage == null) alarmMessage = "Alarm time!";
         if (alarmLang == null) alarmLang = "hi-IN";
+        if (alarmSound == null) alarmSound = "marimba";
+        if (alarmMode == null) alarmMode = "normal";
 
         buildUI(h24, min);
     }
@@ -830,8 +1106,13 @@ public class AlarmActivity extends AppCompatActivity {
         root.setBackgroundColor(Color.parseColor("#0D0F12"));
         root.setPadding(pad, dp(64), pad, dp(42));
 
+        String tagTxt = "SUNOALARM · ACTIVE";
+        if ("silent".equals(alarmMode)) tagTxt = "SUNOALARM · SILENT";
+        else if ("vibrate".equals(alarmMode)) tagTxt = "SUNOALARM · VIBRATE ONLY";
+        else if (usingVoiceClip) tagTxt = "SUNOALARM · MY VOICE ACTIVE";
+
         TextView tag = new TextView(this);
-        tag.setText(usingVoiceClip ? "SUNOALARM · MY VOICE ACTIVE" : "SUNOALARM · ACTIVE");
+        tag.setText(tagTxt);
         tag.setTextColor(Color.parseColor("#FF6B2B"));
         tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tag.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
@@ -929,6 +1210,7 @@ public class AlarmActivity extends AppCompatActivity {
             snoozeIntent.putExtra("title", alarmTitle);
             snoozeIntent.putExtra("message", alarmMessage);
             snoozeIntent.putExtra("lang", alarmLang);
+            snoozeIntent.putExtra("sound", alarmSound);
             startService(snoozeIntent);
         } catch (Exception ignored) {}
         finishAndRemoveTask();
