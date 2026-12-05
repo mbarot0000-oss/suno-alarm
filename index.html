@@ -223,6 +223,21 @@
       color: var(--accent);
     }
 
+    .btn3d.mode-vibrate {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn3d.mode-silent {
+      border-color: var(--danger-top);
+      color: var(--danger-top);
+    }
+
+    .btn3d.mode-sound {
+      border-color: var(--led-on);
+      color: var(--led-on);
+    }
+
     .led {
       width: 7px;
       height: 7px;
@@ -249,6 +264,7 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
+      min-width: 0;
     }
 
     .brand-name {
@@ -284,18 +300,22 @@
 
     .model-tag {
       font-family: var(--font-mono);
-      font-size: 0.64rem;
+      font-size: 0.62rem;
       font-weight: 700;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.1em;
       color: var(--text-sub);
       display: flex;
       align-items: center;
       gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .top-keys {
       display: flex;
       gap: 8px;
+      flex-shrink: 0;
     }
 
     /* MAIN PHYSICAL ALARM CLOCK CHASSIS */
@@ -1053,7 +1073,7 @@
         </div>
         <div class="model-tag">
           <span class="led on" id="netLed"></span>
-          <span id="statusTag">OFFLINE READY · TITANIUM</span>
+          <span id="statusTag">OFFLINE · TITANIUM · NORMAL</span>
         </div>
       </div>
 
@@ -1063,7 +1083,7 @@
             <circle cx="12" cy="12" r="9"></circle><path d="M12 3v18"></path><path d="M12 8h7"></path><path d="M12 16h7"></path>
           </svg>
         </button>
-        <button class="btn3d btn3d-icon" id="btnQuickBell" title="Test Alarm Sound" aria-label="Test Alarm Sound">
+        <button class="btn3d btn3d-icon" id="btnQuickBell" title="Alarm Mode: Normal" aria-label="Switch Alarm Mode">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
           </svg>
@@ -2066,7 +2086,7 @@
     })();
 
     /* ============================================================
-       4. APP STATE, FINISHES & GUJARATI/HINDI/ENGLISH VOICE PARSER
+       4. APP STATE, BELL MODES, FINISHES & VOICE PARSER
        ============================================================ */
     const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
     const FINISH_ORDER = ['titanium', 'brass', 'ceramic'];
@@ -2080,6 +2100,36 @@
       { code: 'gu-IN', short: 'GU', label: 'Gujarati' },
       { code: 'en-IN', short: 'EN', label: 'English' }
     ];
+    const ALARM_MODES = [
+      {
+        id: 'normal',
+        short: 'NORMAL',
+        toast: 'Mode: Normal (Sound + Vibrate)',
+        cls: '',
+        svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>`
+      },
+      {
+        id: 'sound',
+        short: 'NO VIB',
+        toast: 'Mode: Vibrate OFF (Sound Only)',
+        cls: 'mode-sound',
+        svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`
+      },
+      {
+        id: 'vibrate',
+        short: 'VIBRATE',
+        toast: 'Mode: Vibrate Only (Sound OFF)',
+        cls: 'mode-vibrate',
+        svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="10" height="16" rx="2"></rect><path d="M3 8v8"></path><path d="M21 8v8"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`
+      },
+      {
+        id: 'silent',
+        short: 'SILENT',
+        toast: 'Mode: Silent (No Sound / No Vibrate)',
+        cls: 'mode-silent',
+        svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5"></path><path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path><line x1="2" y1="2" x2="22" y2="22"></line></svg>`
+      }
+    ];
 
     const state = {
       alarms: [],
@@ -2088,6 +2138,7 @@
       recordingsSet: new Set(),
       theme: localStorage.getItem('suno_clock_finish') || 'titanium',
       voiceLang: localStorage.getItem('suno_voice_lang') || 'hi-IN',
+      alarmMode: localStorage.getItem('suno_alarm_mode') || 'normal',
       editMode: 'alarm',
       editId: null,
       tempClip: null,
@@ -2104,6 +2155,14 @@
       { id: 'rt_2', title: 'Evening Walk', lang: 'en-IN', sound: 'guitar', message: 'Time for your 20 minute refreshing evening walk.' },
       { id: 'rt_3', title: 'Night Meditation', lang: 'gu-IN', sound: 'zen', message: 'દસ મિનિટ શાંતિથી ઊંડા શ્વાસ લો અને મનને શાંત કરો.' }
     ];
+
+    function getNextVoiceTone() {
+      let idx = parseInt(localStorage.getItem('suno_voice_tone_idx') || '0', 10);
+      if (isNaN(idx) || idx < 0) idx = 0;
+      const tone = BUILTIN_TONES[idx % BUILTIN_TONES.length];
+      localStorage.setItem('suno_voice_tone_idx', String((idx + 1) % BUILTIN_TONES.length));
+      return tone.id;
+    }
 
     function escapeRe(s) {
       return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -2136,7 +2195,6 @@
     function formatSmartReminder(rawNote, lang, f, durationMins = 0) {
       let clean = String(rawNote || '').trim();
 
-      // Remove leading/trailing time-talk & filler words (Gujarati, Hindi, English)
       clean = clean
         .replace(/^(?:મારે|મને|મારું|મારી|મારા|હું|અમારે|આપણે|मुझे|मुझको|मेरे\s*को|मेरा|मेरी|मैं|हमें|हमको)\s+/i, '')
         .replace(/^(?:mujhe|muje|mujhko|mere\s*ko|mera|meri|main|mein|mare|mane|maru|mari|humko|hume)\s+/i, '')
@@ -2146,7 +2204,6 @@
         .replace(/^[\s,.:;\-–—]+|[\s,.:;\-–—]+$/g, '')
         .trim();
 
-      // Strip again in case both "mare" and "time che" wrapped around the core phrase
       clean = clean
         .replace(/^(?:મારે|મને|मुझे|मुझको|mare|mujhe|muje)\s+/i, '')
         .replace(/\s*(?:નો|ની|નું|ના|का|की|के|को)?\s*(?:ટાઈમ|ટાઇમ|સમય|टाइम|समय|time)$/i, '')
@@ -2160,7 +2217,6 @@
         return { title: 'वॉइस अलार्म', message: `${f.time} ${f.ampm} का समय हो गया है।` };
       }
 
-      // If user said "jaldi uthna hai bahar jana hai", focus on main task
       const afterWake = clean
         .replace(/^(?:जल्दी\s*)?(?:उठना|जागना)\s*(?:है|हैं)?\s*(?:और|क्योंकि|कि|,)?\s*/i, '')
         .replace(/^(?:વહેલા\s*)?(?:ઉઠવાનું|ઉઠવાનો|જાગવાનું)\s*(?:છે)?\s*(?:અને|કે|,)?\s*/i, '')
@@ -2170,14 +2226,12 @@
 
       const cap = s => s.length > 26 ? s.slice(0, 26).trim() + '…' : s;
 
-      // 1. MEDICINE / DAWAI
       if (/(दवाई|दवाइयां|दवा|गोली|मेडिसिन|દવાઈ|દવા|ગોળી|મેડિસિન|\b(?:dawai|dwai|dava|davai|goli|medicine|medicines|tablet|tablets|pill|pills)\b)/i.test(clean)) {
         if (lang === 'gu-IN') return { title: 'દવા રિમાઇન્ડર', message: 'તમારો દવા લેવાનો સમય થઈ ગયો છે, કૃપા કરીને દવા લઈ લો.' };
         if (lang === 'en-IN') return { title: 'Medicine Reminder', message: 'It is time for your medicine. Please take your medicine now.' };
         return { title: 'दवाई रिमाइंडर', message: 'आपका दवाई लेने का समय हो गया है, कृपया दवाई खा लीजिए।' };
       }
 
-      // 2. GOING SOMEWHERE (bahar, mandir, office, school, market, etc.)
       let goMatch = clean.match(/^(.+?)\s*(?:जाना|जाने|निकलना|निकलने|पहुंचना|पहुँचना)\s*(?:है|हैं|था|होगा)?$/i);
       if (!goMatch) goMatch = clean.match(/^(.+?)\s*(?:જવાનો|જવાની|જવાનું|જવાના|જવું|જવા|નીકળવાનો|નીકળવાનું|પહોંચવાનો|પહોંચવાનું)\s*(?:છે|હતું|થશે)?$/i);
       if (!goMatch) goMatch = clean.match(/^(.+?)\s*(?:jana|jaana|nikalna|javano|javani|javanu|javu|nikalvanu)\s*(?:hai|he|h|che|chhe)?$/i);
@@ -2197,14 +2251,12 @@
         return { title: cap(`Go ${dest}`), message: `It is time to ${phrase}. Please get ready.` };
       }
 
-      // 3. WAKE UP
       if (/^(?:जल्दी\s*)?(?:उठना|जागना|ઉઠવાનો|ઉઠવાનું|જાગવાનું|વહેલા\s*ઉઠવાનું|jaldi\s*uthna|uthna|wake\s*up|get\s*up)/i.test(clean)) {
         if (lang === 'gu-IN') return { title: 'ઉઠવાનો સમય', message: 'તમારો ઉઠવાનો સમય થઈ ગયો છે, હવે ઉઠી જાઓ.' };
         if (lang === 'en-IN') return { title: 'Wake-Up Alarm', message: 'It is time to wake up. Please get up now.' };
         return { title: 'उठने का समय', message: 'आपके उठने का समय हो गया है, अब उठ जाइए।' };
       }
 
-      // 4. CALL / PHONE
       let callMatch = clean.match(/^(?:(.+?)\s*(?:को|ને|ko|ne)\s*)?(?:कॉल|फोन|फ़ोन|ફોન|કોલ|call|phone)\s*(?:करना|करनी|लगाना|કરવાનો|કરવાની|કરવાનું|કરવો|કરવું|karna|karni|karvano)?\s*(?:है|हैं|છે|hai|he|che)?$/i);
       if (!callMatch) callMatch = clean.match(/^(?:call|phone)\s+(.+)$/i);
       if (callMatch) {
@@ -2227,7 +2279,6 @@
         };
       }
 
-      // 5. WATER / TEA / FOOD
       if (/(पानी\s*पी|પાણી\s*પી|\b(?:drink\s*water|pani\s*pina|paani\s*pina)\b)/i.test(clean)) {
         if (lang === 'gu-IN') return { title: 'પાણી રિમાઇન્ડર', message: 'તમારો પાણી પીવાનો સમય થઈ ગયો છે, પાણી પી લો.' };
         if (lang === 'en-IN') return { title: 'Water Reminder', message: 'It is time to drink water. Stay hydrated.' };
@@ -2246,7 +2297,6 @@
         return { title: 'खाने का समय', message: 'आपका खाने का समय हो गया है, कृपया खाना खा लीजिए।' };
       }
 
-      // 6. MEETING / CLASS / PUJA / EXERCISE / WALK
       if (/(मीटिंग|મીટિંગ|\bmeeting\b)/i.test(clean)) {
         if (lang === 'gu-IN') return { title: 'મીટિંગ રિમાઇન્ડર', message: 'તમારી મીટિંગનો સમય થઈ ગયો છે, તૈયાર થઈ જાઓ.' };
         if (lang === 'en-IN') return { title: 'Meeting Reminder', message: 'It is time for your meeting. Please get ready.' };
@@ -2265,7 +2315,6 @@
         return { title: 'एक्सरसाइज का समय', message: 'आपके एक्सरसाइज का समय हो गया है, तैयार हो जाइए।' };
       }
 
-      // 7. UNIVERSAL GRAMMAR CONVERTER (ANY OTHER CUSTOM TASK)
       if (lang === 'gu-IN') {
         let g = clean
           .replace(/(?:વાનું|વાની|વાના|વાનો|વું|વી|વા)\s*(?:છે|હતું|થશે)?$/i, 'વાનો')
@@ -2289,7 +2338,6 @@
         return { title: cap(e.charAt(0).toUpperCase() + e.slice(1)), message: msg };
       }
 
-      // Hindi (Devanagari or Hinglish) universal converter
       if (/[\u0900-\u097F]/.test(clean)) {
         let h = clean
           .replace(/(?:ना|नी|ने)\s*(?:है|हैं|था|थी|थे|होगा|होगी)?$/i, 'ने')
@@ -2311,13 +2359,11 @@
       const original = String(rawText || '').trim();
       if (!original) return null;
 
-      // Normalize Gujarati & Devanagari digits to 0-9
       let norm = original
         .replace(/[\u0966-\u096F]/g, d => String(d.charCodeAt(0) - 0x0966))
         .replace(/[\u0AE6-\u0AEF]/g, d => String(d.charCodeAt(0) - 0x0AE6));
       const low = norm.toLowerCase();
 
-      // Detect language accurately
       let lang = selectedLang || 'hi-IN';
       if (/[\u0A80-\u0AFF]/.test(original)) lang = 'gu-IN';
       else if (/[\u0900-\u097F]/.test(original)) lang = 'hi-IN';
@@ -2358,15 +2404,12 @@
       let hour24 = null, minute = 0, durationMins = 0;
       const matchedTimeChunks = [];
 
-      // ========================================================
       // PHASE 1: RELATIVE / DURATION ALARMS (10 min, 30 min, 5 hour, 1 કલાક, અડધો કલાક)
-      // ========================================================
       const hasExplicitClock = /(?:વાગીને|વાગી\s*ને|વાગે|વાગ્યે|વાગ્યા|કલાકે|बजकर|बजके|बजे|\b(?:baje|bje|bajkar|vage|vagye|o'?clock|a\.?\s*m\.?|p\.?\s*m\.?)\b|\b\d{1,2}\s*[:.]\s*\d{2}\b)/i.test(norm);
 
       if (!hasExplicitClock) {
         let addH = 0, addM = 0;
 
-        // Special half/quarter/dedh/adhi hour phrases
         const specialDur = [
           [/(?:અડધો|અડધા|आधा|आधे|\b(?:aadha|aadhe|adha|adho|half\s+(?:an\s+)?)\b)\s*(?:કલાક|घंटा|घंटे|ghanta|ghante|kalak|hour|hours|hr|hrs)/i, 30],
           [/(?:પોણો|પોણા|पौना|पौने|\b(?:pauna|pono|pona)\b)\s*(?:કલાક|घंटा|घंटे|ghanta|ghante|kalak)/i, 45],
@@ -2383,7 +2426,6 @@
           }
         }
 
-        // Standard hours: "5 hour", "5 hours", "5 કલાક", "5 घंटे", "2 ghanta"
         const reDurH = new RegExp(`${numToken}\\s*(?:કલાક|કલાકો|घंटा|घंटे|घंटों|\\b(?:kalak|ghanta|ghante|ghanto|hour|hours|hr|hrs)\\b)`, 'i');
         const mDurH = norm.match(reDurH);
         if (mDurH) {
@@ -2394,7 +2436,6 @@
           }
         }
 
-        // Standard minutes: "10 min", "30 minutes", "10 મિનિટ", "30 मिनट", "દસ મિનિટ"
         const reDurM = new RegExp(`${numToken}\\s*(?:મિનિટે|મિનિટ|મિનિટો|मिनट|मिनटों|\\b(?:minit|minits|minute|minutes|min|mins)\\b)`, 'i');
         const mDurM = norm.match(reDurM);
         if (mDurM) {
@@ -2414,9 +2455,7 @@
         }
       }
 
-      // ========================================================
-      // PHASE 2: ABSOLUTE CLOCK TIME (8 43, 9 10, 9 ને 10, 8:25, સાડા 7, 7 વાગે)
-      // ========================================================
+      // PHASE 2: ABSOLUTE CLOCK TIME
       if (hour24 === null) {
         let period = null;
         if (/\b(a\.?\s*m\.?)\b/i.test(low)) period = 'am';
@@ -2427,9 +2466,8 @@
         else if (/(रात|रात्रि|રાત્રે|રાતે|રાતના|રાતનું|રાતનો|રાત|\b(raat|rat|ratri|ratre|rate|night|midnight|tonight)\b)/i.test(norm)) period = 'night';
 
         let hour = null;
-
-        // 2a. Indian fractional hours (dedh, dhai, sadhe, sava, paune)
         let m;
+
         if ((m = norm.match(/(?:डेढ़|દોઢ|\b(?:dedh|dodh)\b)/i))) {
           hour = 1; minute = 30; matchedTimeChunks.push(m[0]);
         } else if ((m = norm.match(/(?:ढाई|અઢી|\b(?:dhai|adhi)\b)/i))) {
@@ -2448,7 +2486,6 @@
           }
         }
 
-        // 2b. Colon / dot time: "8:43", "9.10", "20:30"
         if (hour === null) {
           m = norm.match(/\b(\d{1,2})\s*[:.]\s*(\d{2})\b/);
           if (m) {
@@ -2459,7 +2496,6 @@
           }
         }
 
-        // 2c. Gujarati / Hindi spoken H + connector + M: "9 ને 10", "8 વાગીને 43 મિનિટે", "7 बजकर 20 मिनट", "9 વાગે 15"
         if (hour === null) {
           const reHM = new RegExp(
             `${hourToken}\\s*(?:વાગીને|વાગી\\s*ને|વાગે|વાગ્યે|વાગ્યા|ને|बजकर|बजके|बजे|\\b(?:baje|bje|bajkar|bajke|vage|vagye|vagine|ne)\\b)\\s*${numToken}(?:\\s*(?:મિનિટે|મિનિટ|मिनट|\\b(?:minit|min|mins|minute|minutes)\\b))?`,
@@ -2474,7 +2510,6 @@
           }
         }
 
-        // 2d. Space-separated H MM (VERY COMMON in Gujarati/Hindi STT: "8 43 એ", "9 10 નો", "7 30")
         if (hour === null) {
           m = norm.match(/\b(\d{1,2})\s+(\d{2})\b/);
           if (m) {
@@ -2485,7 +2520,6 @@
           }
         }
 
-        // 2e. Space-separated H M with single-digit minute followed by time marker: "9 5 એ", "9 5 નો"
         if (hour === null) {
           m = norm.match(/\b(\d{1,2})\s+(\d)\s*(?:એ|નો|ની|નું|ના|વાગે|વાગ્યે|बजे|\b(?:baje|vage|a\.?m\.?|p\.?m\.?)\b)/i);
           if (m) {
@@ -2496,7 +2530,6 @@
           }
         }
 
-        // 2f. Hour with explicit time unit: "7 વાગે", "8 બજે", "7 AM", "9 નો", "8 એ"
         if (hour === null) {
           const reUnit = new RegExp(
             `${hourToken}\\s*(?:વાગે|વાગ્યે|વાગ્યાનું|વાગ્યાનો|વાગ્યાની|વાગ્યાના|વાગ્યાએ|વાગ્યા|કલાકે|बजे|बजकर|\\b(?:baje|bje|vage|vagye|o'?clock|a\\.?\\s*m\\.?|p\\.?\\s*m\\.?)\\b|એ|નો|ની|નું|ના|को|का)`,
@@ -2511,7 +2544,6 @@
           }
         }
 
-        // 2g. Compact 3-4 digit time (e.g. "843" or "1030")
         if (hour === null) {
           m = norm.match(/\b([1-9]|[12]\d)([0-5]\d)\b/);
           if (m) {
@@ -2522,7 +2554,6 @@
           }
         }
 
-        // 2h. Fallback standalone hour number
         if (hour === null) {
           const reAnyH = new RegExp(hourToken, 'i');
           m = norm.match(reAnyH);
@@ -2536,7 +2567,6 @@
 
         if (hour === null || hour < 0 || hour > 23) return null;
 
-        // Resolve AM / PM smartly
         hour24 = hour;
         if (hour <= 12) {
           if (period === 'am' || period === 'morning') {
@@ -2562,12 +2592,7 @@
       const isDaily = /(रोजाना|रोज़|रोज|हर\s*दिन|દરરોજ|રોજ|\b(daily|everyday|every\s*day|roz|roj)\b)/i.test(norm);
       const days = isDaily ? [0,1,2,3,4,5,6] : [];
 
-      // ========================================================
-      // PHASE 3: CLEAN NOTE EXTRACTION
-      // ========================================================
       let note = norm;
-
-      // Remove exact matched time/duration chunks + immediate postpositions ("8 43 એ", "9 10 નો", "10 મિનિટ પછી")
       matchedTimeChunks.forEach(chunk => {
         if (!chunk) return;
         const reChunk = new RegExp(
@@ -2577,7 +2602,6 @@
         note = note.replace(reChunk, ' ');
       });
 
-      // Remove alarm command phrases & time-of-day words in Gujarati, Hindi & English
       const stripPatterns = [
         /(?:અલાર્મ|એલાર્મ|અલારમ|अलार्म|अलारम|\b(?:alarm|arlm)\b)\s*(?:રાખી\s*દેજો|રાખી\s*દો|મૂકી\s*દેજો|મૂકી\s*દો|લગાવી\s*દેજો|લગાવી\s*દો|સેટ\s*કરી\s*દેજો|સેટ\s*કરી\s*દો|સેટ\s*કરજો|સેટ\s*કરો|મૂકવું\s*છે|રાખવું\s*છે|મૂકજો|મૂકો|રાખજો|રાખો|લગાવજો|रख\s*देना|लगा\s*देना|सेट\s*कर\s*देना|रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो|सेट\s*करो|रखना\s*है|रखो|लगाओ|rakh\s*dena|laga\s*dena|rakh\s*do|laga\s*do|set\s*kar\s*do|set\s*karo|rakho|mukjo|muko|set)?/gi,
         /(?:રાખી\s*દેજો|રાખી\s*દો|મૂકી\s*દેજો|મૂકી\s*દો|લગાવી\s*દેજો|સેટ\s*કરી\s*દો|સેટ\s*કરજો|रख\s*देना|लगा\s*देना|रख\s*दो|लगा\s*दो|सेट\s*कर\s*दो)/gi,
@@ -2592,7 +2616,6 @@
         .replace(/\s{2,}/g, ' ')
         .trim();
 
-      // Remove stray leading/trailing particles
       note = note
         .replace(/^(?:એ|નો|ની|નું|ના|ને|પછી|માં|માટે|અને|का|की|के|को|पर|में|बाद|और|कि|\b(?:ka|ki|ke|ko|no|ni|nu|na|ne|baad|pachi|aur|and|to|for|at|in|on)\b)\s+/i, '')
         .replace(/\s+(?:એ|નો|ની|નું|ના|ને|પછી|માટે|का|की|के|को|बाद|\b(?:ka|ki|ke|ko|no|ni|nu|na|baad|pachi|for|to)\b)$/i, '')
@@ -2605,7 +2628,7 @@
     }
 
     /* ============================================================
-       5. ANALOG DIAL TICKS & CLOCK ENGINE
+       5. ANALOG DIAL TICKS, BELL MODE & CLOCK ENGINE
        ============================================================ */
     function buildDialTicks() {
       const g = document.getElementById('dialTicks');
@@ -2645,6 +2668,32 @@
       return 'Morning Marimba';
     }
 
+    function applyAlarmMode(modeId, announce = false) {
+      const meta = ALARM_MODES.find(m => m.id === modeId) || ALARM_MODES[0];
+      state.alarmMode = meta.id;
+      localStorage.setItem('suno_alarm_mode', meta.id);
+
+      const btn = document.getElementById('btnQuickBell');
+      if (btn) {
+        btn.classList.remove('mode-sound', 'mode-vibrate', 'mode-silent');
+        if (meta.cls) btn.classList.add(meta.cls);
+        btn.innerHTML = meta.svg;
+        btn.title = meta.toast;
+      }
+
+      if (typeof window._syncNativeAlarmMode === 'function') {
+        window._syncNativeAlarmMode(meta.id);
+      }
+
+      updateStatusBar();
+      if (announce) {
+        if ((meta.id === 'normal' || meta.id === 'vibrate') && navigator.vibrate) {
+          navigator.vibrate(60);
+        }
+        toast(meta.toast);
+      }
+    }
+
     function applyFinish(name) {
       state.theme = FINISH_META[name] ? name : 'titanium';
       document.documentElement.setAttribute('data-theme', state.theme);
@@ -2663,7 +2712,8 @@
 
     function updateStatusBar() {
       const online = navigator.onLine;
-      document.getElementById('statusTag').textContent = `${online ? 'ONLINE' : 'OFFLINE'} · ${FINISH_META[state.theme].label}`;
+      const modeMeta = ALARM_MODES.find(m => m.id === state.alarmMode) || ALARM_MODES[0];
+      document.getElementById('statusTag').textContent = `${online ? 'ONLINE' : 'OFFLINE'} · ${FINISH_META[state.theme].label} · ${modeMeta.short}`;
       document.getElementById('netLed').classList.toggle('on', true);
     }
 
@@ -2867,7 +2917,7 @@
     }
 
     /* ============================================================
-       7. ALARM RINGING, SNOOZE & LOCK-SCREEN TRIGGER
+       7. ALARM RINGING, SNOOZE & MODE-AWARE TEST RING
        ============================================================ */
     async function triggerRing(id) {
       const a = state.alarms.find(x => x.id === id);
@@ -2875,34 +2925,51 @@
       stopRing();
       state.ringing = a;
 
+      const allowSound = state.alarmMode === 'normal' || state.alarmMode === 'sound';
+      const allowVibrate = state.alarmMode === 'normal' || state.alarmMode === 'vibrate';
+
       const f = fmt12(a.hour24, a.minute);
       document.getElementById('ringTime').textContent = `${f.time} ${f.ampm}`;
       document.getElementById('ringTitle').textContent = a.title;
       document.getElementById('ringMessage').textContent = a.message;
-      document.getElementById('ringToneTag').textContent = getToneLabel(a.sound).toUpperCase();
+      const modeTag = state.alarmMode === 'silent'
+        ? 'SILENT MODE'
+        : state.alarmMode === 'vibrate'
+          ? 'VIBRATE ONLY'
+          : getToneLabel(a.sound).toUpperCase();
+      document.getElementById('ringToneTag').textContent = modeTag;
       document.getElementById('ringScreen').classList.add('active');
 
-      AlarmAudio.start(a.sound || 'marimba');
-      if (navigator.vibrate) navigator.vibrate([400, 220, 400, 220, 400]);
+      if (allowVibrate && navigator.vibrate) {
+        navigator.vibrate([450, 260, 450, 260, 450]);
+      }
 
-      LockScreenBridge.showForAlarm(a, stopRing, snoozeRing);
+      if (allowSound) {
+        AlarmAudio.start(a.sound || 'marimba');
+        LockScreenBridge.showForAlarm(a, stopRing, snoozeRing);
 
-      const rec = await DB.get('recordings', a.id);
-      const announce = () => {
-        if (!state.ringing) return;
-        const afterSpeak = () => LockScreenBridge.keepAlive();
-        if (rec?.blob) VoiceEngine.playClip(rec.blob, afterSpeak);
-        else VoiceEngine.speak(a.message, a.lang, afterSpeak);
-      };
+        const rec = await DB.get('recordings', a.id);
+        const announce = () => {
+          if (!state.ringing) return;
+          const afterSpeak = () => LockScreenBridge.keepAlive();
+          if (rec?.blob) VoiceEngine.playClip(rec.blob, afterSpeak);
+          else VoiceEngine.speak(a.message, a.lang, afterSpeak);
+        };
 
-      setTimeout(announce, 1100);
-      state.ringTimer = setInterval(announce, 8500);
+        setTimeout(announce, 1100);
+        state.ringTimer = setInterval(announce, 8500);
+      } else if (allowVibrate && navigator.vibrate) {
+        state.ringTimer = setInterval(() => {
+          if (state.ringing) navigator.vibrate([450, 260, 450]);
+        }, 1600);
+      }
     }
 
     function stopRing() {
       clearInterval(state.ringTimer);
       state.ringTimer = null;
       state.ringing = null;
+      if (navigator.vibrate) navigator.vibrate(0);
       LockScreenBridge.clear();
       VoiceEngine.stop();
       AlarmAudio.stop();
@@ -3159,13 +3226,9 @@
     });
 
     document.getElementById('btnQuickBell').onclick = () => {
-      if (AlarmAudio.getCurrent()) {
-        AlarmAudio.stop();
-        toast('Sound stopped');
-      } else {
-        AlarmAudio.start('marimba');
-        toast('Playing Morning Marimba');
-      }
+      const idx = ALARM_MODES.findIndex(m => m.id === state.alarmMode);
+      const next = ALARM_MODES[(idx + 1) % ALARM_MODES.length];
+      applyAlarmMode(next.id, true);
     };
 
     document.getElementById('btnVoiceLang').onclick = () => {
@@ -3197,6 +3260,7 @@
           return;
         }
 
+        const pickedSound = getNextVoiceTone();
         const alarm = {
           id: 'alm_' + Date.now(),
           hour24: parsed.hour24,
@@ -3205,14 +3269,14 @@
           title: parsed.title,
           lang: parsed.lang,
           message: parsed.message,
-          sound: 'marimba',
+          sound: pickedSound,
           enabled: true
         };
         await DB.put('alarms', alarm);
         state.alarms.push(alarm);
         renderAlarms();
         const f = fmt12(alarm.hour24, alarm.minute);
-        toast(`ALARM ON: ${f.time} ${f.ampm}`);
+        toast(`ALARM ON: ${f.time} ${f.ampm} · ${getToneLabel(pickedSound)}`);
       } catch (err) {
         if (String(err?.message || err) !== 'Cancelled') {
           toast('Voice input unavailable');
@@ -3274,9 +3338,12 @@
     document.getElementById('mp3UploadInput').addEventListener('change', async e => {
       const file = e.target.files?.[0];
       if (!file) return;
+      const rawExt = (file.name.split('.').pop() || 'mp3').replace(/[^a-z0-9]/gi, '').toLowerCase();
+      const ext = rawExt && rawExt.length <= 5 ? rawExt : 'mp3';
       const entry = {
         id: 'mp3_' + Date.now(),
         name: file.name.replace(/\.[^/.]+$/, '').slice(0, 32),
+        ext,
         blob: file
       };
       await DB.put('customAudio', entry);
@@ -3359,6 +3426,7 @@
     async function init() {
       buildDialTicks();
       applyFinish(state.theme);
+      applyAlarmMode(state.alarmMode, false);
       updateVoiceLangBtn();
 
       state.alarms = await DB.getAll('alarms');
