@@ -1,4 +1,4 @@
-name: Build SunoAlarm Full-Screen APK
+name: Build SunoAlarm Release APK
 
 on:
   workflow_dispatch:
@@ -20,11 +20,13 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Prepare Web Assets & Capacitor Config
+      - name: Prepare Web Assets & Unique Package ID
         run: |
           mkdir -p www
-          if [ -f index.html ] && [ ! -f www/index.html ]; then cp index.html www/index.html; fi
-          printf '{"appId":"com.sunoalarm.app","appName":"SunoAlarm","webDir":"www"}' > capacitor.config.json
+          if [ -f index.html ]; then cp -f index.html www/index.html; fi
+          printf '{"appId":"com.nbproject.sunoalarm","appName":"SunoAlarm","webDir":"www"}' > capacitor.config.json
+          sed -i "s/'com', 'sunoalarm', 'app'/'com', 'nbproject', 'sunoalarm'/g" setup-native.js
+          sed -i "s/com\.sunoalarm\.app/com.nbproject.sunoalarm/g" setup-native.js
 
       - name: Install Capacitor & Inject Native Full-Screen Alarm
         run: |
@@ -124,14 +126,52 @@ jobs:
           print("Custom app icon applied successfully!")
           EOF
 
-      - name: Compile Android APK
+      - name: Compile Unsigned Release APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      - name: Upload Downloadable APK
+      - name: Sign Release APK
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > sunoalarm-release.keystore
+          else
+            keytool -genkey -v \
+              -keystore sunoalarm-release.keystore \
+              -alias sunoalarm \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "SunoAlarm@2026" -keypass "SunoAlarm@2026" \
+              -dname "CN=NB Project, O=NB Project, C=IN"
+          fi
+
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+
+          "$BUILD_TOOLS/zipalign" -p -f 4 \
+            android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            SunoAlarm-aligned.apk
+
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks sunoalarm-release.keystore \
+            --ks-key-alias sunoalarm \
+            --ks-pass pass:SunoAlarm@2026 \
+            --key-pass pass:SunoAlarm@2026 \
+            --out SunoAlarm-v1.0-Release.apk \
+            SunoAlarm-aligned.apk
+
+          "$BUILD_TOOLS/apksigner" verify --verbose SunoAlarm-v1.0-Release.apk
+
+      - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: SunoAlarm-FullScreen-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: SunoAlarm-Release-APK
+          path: SunoAlarm-v1.0-Release.apk
+
+      - name: Upload Signing Key Backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: SunoAlarm-Keystore-BACKUP
+          path: sunoalarm-release.keystore
