@@ -676,16 +676,22 @@ private fun SunoAlarmApp(
                         iconSize = 21.dp,
                         onClick = {
                             PermUtils.haptic(ctx, "light")
-                            launchSpeech(settings.defaultLang, "e.g. Subah 7 baje dawai leni hai") { txt ->
-                                val parsed = VoiceParser.parse(txt)
+                                                    val hint = when (settings.defaultLang) {
+                                "gu-IN" -> "જેમ કે: 8 વાગીને 15 મિનિટે મારા જમવાનો ટાઈમ છે"
+                                "en-IN" -> "e.g. 8:15 it is my dinner time"
+                                else -> "जैसे: 8 बजकर 15 मिनट पर मेरा खाने का टाइम है"
+                            }
+                            launchSpeech(settings.defaultLang, hint) { txt ->
+                                val parsed = VoiceParser.parse(txt, settings.defaultLang)
                                 openNewAlarm(
-                                    title = parsed.message.take(32),
+                                    title = parsed.title.ifBlank { "Alarm" },
                                     message = parsed.message,
-                                    lang = settings.defaultLang,
+                                    lang = parsed.lang,
                                     hour24 = parsed.hour24,
                                     minute = parsed.minute
                                 )
                             }
+
                         }
                     )
                     SunoIconCircle(
