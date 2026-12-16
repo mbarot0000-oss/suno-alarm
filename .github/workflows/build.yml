@@ -1,9 +1,13 @@
-name: Build SunoAlarm Release APK
+name: Build SunoAlarm v2.0 Release APK
 
 on:
   workflow_dispatch:
   push:
     branches: [ main, master ]
+
+env:
+  APP_ID: com.nbproject.sunoalarm
+  APK_NAME: SunoAlarm-v2.0-Release.apk
 
 jobs:
   build:
@@ -20,15 +24,17 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Prepare Web Assets & Unique Package ID
+      - name: Prepare Web Assets from app.html
         run: |
+          if [ ! -f app.html ]; then
+            echo "ERROR: app.html missing. Root index.html is reserved for the download page."
+            exit 1
+          fi
           mkdir -p www
-          if [ -f index.html ]; then cp -f index.html www/index.html; fi
-          printf '{"appId":"com.nbproject.sunoalarm","appName":"SunoAlarm","webDir":"www"}' > capacitor.config.json
-          sed -i "s/'com', 'sunoalarm', 'app'/'com', 'nbproject', 'sunoalarm'/g" setup-native.js
-          sed -i "s/com\.sunoalarm\.app/com.nbproject.sunoalarm/g" setup-native.js
+          cp -f app.html www/index.html
+          printf '{"appId":"%s","appName":"SunoAlarm","webDir":"www","android":{"backgroundColor":"#0D0F12"}}\n' "$APP_ID" > capacitor.config.json
 
-      - name: Install Capacitor & Inject Native Full-Screen Alarm
+      - name: Install Capacitor & Inject Native v2.0 Engine
         run: |
           npm install
           npx cap add android
@@ -49,16 +55,13 @@ jobs:
                   break
 
           if not src:
-              print("No icon.png/jpg found, keeping default icon.")
+              print("No icon.png found, keeping default icon.")
               raise SystemExit(0)
 
-          print("Applying custom icon from:", src)
           img = Image.open(src).convert("RGBA")
           w, h = img.size
           side = min(w, h)
-          left = (w - side) // 2
-          top = (h - side) // 2
-          img = img.crop((left, top, left + side, top + side))
+          img = img.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
 
           corners = [
               img.getpixel((0, 0)),
@@ -73,7 +76,7 @@ jobs:
               abs(c[2] - corners[0][2]) < 35
               for c in corners
           )
-          bg_rgba = (23, 26, 31, 255) if transparent_bg else (corners[0][0], corners[0][1], corners[0][2], 255)
+          bg_rgba = (13, 15, 18, 255) if transparent_bg else (corners[0][0], corners[0][1], corners[0][2], 255)
           resample = getattr(Image, 'Resampling', Image).LANCZOS
 
           res_dir = "android/app/src/main/res"
@@ -133,18 +136,28 @@ jobs:
           ./gradlew assembleRelease
 
       - name: Sign Release APK
+        id: sign
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
+          KS_PASS="${KEYSTORE_PASS:-SunoAlarm@2026}"
+          K_PASS="${KEY_PASS:-$KS_PASS}"
+          K_ALIAS="${KEY_ALIAS:-sunoalarm}"
+
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > sunoalarm-release.keystore
+            echo "generated=false" >> "$GITHUB_OUTPUT"
           else
             keytool -genkey -v \
               -keystore sunoalarm-release.keystore \
-              -alias sunoalarm \
+              -alias "$K_ALIAS" \
               -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "SunoAlarm@2026" -keypass "SunoAlarm@2026" \
+              -storepass "$KS_PASS" -keypass "$K_PASS" \
               -dname "CN=NB Project, O=NB Project, C=IN"
+            echo "generated=true" >> "$GITHUB_OUTPUT"
           fi
 
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -156,21 +169,22 @@ jobs:
 
           "$BUILD_TOOLS/apksigner" sign \
             --ks sunoalarm-release.keystore \
-            --ks-key-alias sunoalarm \
-            --ks-pass pass:SunoAlarm@2026 \
-            --key-pass pass:SunoAlarm@2026 \
-            --out SunoAlarm-v1.0-Release.apk \
+            --ks-key-alias "$K_ALIAS" \
+            --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:$K_PASS" \
+            --out "$APK_NAME" \
             SunoAlarm-aligned.apk
 
-          "$BUILD_TOOLS/apksigner" verify --verbose SunoAlarm-v1.0-Release.apk
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK_NAME"
 
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: SunoAlarm-Release-APK
-          path: SunoAlarm-v1.0-Release.apk
+          name: SunoAlarm-v2.0-Release-APK
+          path: ${{ env.APK_NAME }}
 
       - name: Upload Signing Key Backup
+        if: steps.sign.outputs.generated == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: SunoAlarm-Keystore-BACKUP
