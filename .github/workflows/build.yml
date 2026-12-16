@@ -1,4 +1,4 @@
-name: Build SunoAlarm v2.0 Release APK
+name: Build SunoAlarm v3.0 Native APK
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
 
 env:
   APP_ID: com.nbproject.sunoalarm
-  APK_NAME: SunoAlarm-v2.0-Release.apk
+  APK_NAME: SunoAlarm-v3.0-Release.apk
 
 jobs:
   build:
@@ -15,54 +15,296 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
+      - name: Check Native Source Files
+        run: |
+          missing=0
+          for f in native/Engine.kt native/UiKit.kt native/MainApp.kt; do
+            if [ ! -f "$f" ]; then
+              echo "MISSING: $f"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Add native/UiKit.kt and native/MainApp.kt (Step 2) to finish the v3.0 build."
+            exit 1
+          fi
 
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Prepare Web Assets from app.html
-        run: |
-          if [ ! -f app.html ]; then
-            echo "ERROR: app.html missing. Root index.html is reserved for the download page."
-            exit 1
-          fi
-          mkdir -p www
-          cp -f app.html www/index.html
-          printf '{"appId":"%s","appName":"SunoAlarm","webDir":"www","android":{"backgroundColor":"#0D0F12"}}\n' "$APP_ID" > capacitor.config.json
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-      - name: Install Capacitor & Inject Native v2.0 Engine
+      - name: Scaffold Pure Native Android Project
         run: |
-          npm install
-          npx cap add android
-          node setup-native.js
-          npx cap sync android
+          rm -rf build-android
+          mkdir -p build-android/app/src/main/java/com/nbproject/sunoalarm
+          mkdir -p build-android/app/src/main/res/drawable
+          mkdir -p build-android/app/src/main/res/values
+          mkdir -p build-android/app/src/main/res/values-v31
+          mkdir -p build-android/app/src/main/res/raw
+
+          cp -f native/*.kt build-android/app/src/main/java/com/nbproject/sunoalarm/
+
+          cat << 'EOF' > build-android/gradle.properties
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          kotlin.code.style=official
+          EOF
+
+          cat << 'EOF' > build-android/settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "SunoAlarm"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > build-android/build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.7.2" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+          }
+          EOF
+
+          cat << 'EOF' > build-android/app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
+
+          android {
+              namespace = "com.nbproject.sunoalarm"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = System.getenv("APP_ID") ?: "com.nbproject.sunoalarm"
+                  minSdk = 26
+                  targetSdk = 35
+                  versionCode = 3
+                  versionName = "3.0.0"
+                  vectorDrawables.useSupportLibrary = true
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = true
+                      isShrinkResources = true
+                      proguardFiles(
+                          getDefaultProguardFile("proguard-android-optimize.txt"),
+                          "proguard-rules.pro"
+                      )
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+
+              buildFeatures {
+                  compose = true
+              }
+
+              packaging {
+                  resources {
+                      excludes += "/META-INF/{AL2.0,LGPL2.1}"
+                  }
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.activity:activity-compose:1.9.3")
+              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
+
+              implementation(platform("androidx.compose:compose-bom:2024.09.00"))
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-graphics")
+              implementation("androidx.compose.foundation:foundation")
+              implementation("androidx.compose.animation:animation")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.compose.material:material-icons-extended")
+          }
+          EOF
+
+          cat << 'EOF' > build-android/app/proguard-rules.pro
+          -keepattributes SourceFile,LineNumberTable
+          -dontwarn kotlin.annotations.**
+          EOF
+
+          cat << 'EOF' > build-android/app/src/main/res/values/strings.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">SunoAlarm</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > build-android/app/src/main/res/values/themes.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="Theme.SunoAlarm" parent="android:Theme.Material.NoActionBar">
+                  <item name="android:windowBackground">#0D0F12</item>
+                  <item name="android:statusBarColor">@android:color/transparent</item>
+                  <item name="android:navigationBarColor">@android:color/transparent</item>
+              </style>
+          </resources>
+          EOF
+
+          cat << 'EOF' > build-android/app/src/main/res/values-v31/themes.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="Theme.SunoAlarm" parent="android:Theme.Material.NoActionBar">
+                  <item name="android:windowBackground">#0D0F12</item>
+                  <item name="android:statusBarColor">@android:color/transparent</item>
+                  <item name="android:navigationBarColor">@android:color/transparent</item>
+                  <item name="android:windowSplashScreenBackground">#0D0F12</item>
+                  <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+              </style>
+          </resources>
+          EOF
+
+          cat << 'EOF' > build-android/app/src/main/res/drawable/ic_notif_alarm.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24"
+              android:tint="#FFFFFF">
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M22,5.72l-4.6,-3.86 -1.29,1.53 4.6,3.86L22,5.72zM7.88,3.39L6.6,1.86 2,5.71l1.29,1.53 4.59,-3.85zM12.5,8L11,8v6l4.75,2.85 0.75,-1.23 -4,-2.37L12.5,8zM12,4c-4.97,0 -9,4.03 -9,9s4.02,9 9,9 9,-4.03 9,-9 -4.03,-9 -9,-9zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7 7,3.13 7,7 -3.13,7 -7,7z" />
+          </vector>
+          EOF
+
+          cat << 'EOF' > build-android/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.VIBRATE" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+              <queries>
+                  <intent>
+                      <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.TTS_SERVICE" />
+                  </intent>
+              </queries>
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.SunoAlarm">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop"
+                      android:windowSoftInputMode="adjustResize"
+                      android:theme="@style/Theme.SunoAlarm">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <activity
+                      android:name=".AlarmActivity"
+                      android:exported="false"
+                      android:showWhenLocked="true"
+                      android:turnScreenOn="true"
+                      android:launchMode="singleTop"
+                      android:excludeFromRecents="true"
+                      android:theme="@style/Theme.SunoAlarm" />
+
+                  <service
+                      android:name=".AlarmService"
+                      android:exported="false"
+                      android:foregroundServiceType="mediaPlayback" />
+
+                  <receiver
+                      android:name=".AlarmReceiver"
+                      android:exported="false" />
+
+                  <receiver
+                      android:name=".BootReceiver"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                          <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                          <action android:name="android.intent.action.TIME_SET" />
+                          <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                      </intent-filter>
+                  </receiver>
+
+              </application>
+          </manifest>
+          EOF
 
       - name: Apply Custom App Icon
         run: |
           python3 -c "import PIL" 2>/dev/null || (sudo apt-get update && sudo apt-get install -y python3-pil)
           python3 - << 'EOF'
           import os, glob
-          from PIL import Image
+          from PIL import Image, ImageDraw
 
+          res_dir = "build-android/app/src/main/res"
           src = None
           for name in ['icon.png', 'icon.jpg', 'icon.jpeg', 'icon.webp', 'Icon.png', 'ICON.PNG']:
               if os.path.exists(name):
                   src = name
                   break
 
-          if not src:
-              print("No icon.png found, keeping default icon.")
-              raise SystemExit(0)
+          if src:
+              img = Image.open(src).convert("RGBA")
+              w, h = img.size
+              side = min(w, h)
+              img = img.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
+          else:
+              img = Image.new("RGBA", (512, 512), (255, 107, 43, 255))
+              d = ImageDraw.Draw(img)
+              d.ellipse((116, 116, 396, 396), outline=(255, 255, 255, 255), width=28)
+              d.line((256, 256, 256, 172), fill=(255, 255, 255, 255), width=24)
+              d.line((256, 256, 322, 290), fill=(255, 255, 255, 255), width=24)
 
-          img = Image.open(src).convert("RGBA")
-          w, h = img.size
-          side = min(w, h)
-          img = img.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
-
+          side = img.size[0]
           corners = [
               img.getpixel((0, 0)),
               img.getpixel((side - 1, 0)),
@@ -79,7 +321,6 @@ jobs:
           bg_rgba = (13, 15, 18, 255) if transparent_bg else (corners[0][0], corners[0][1], corners[0][2], 255)
           resample = getattr(Image, 'Resampling', Image).LANCZOS
 
-          res_dir = "android/app/src/main/res"
           densities = {
               "mdpi": (48, 108),
               "hdpi": (72, 162),
@@ -126,14 +367,58 @@ jobs:
               f.write(xml)
           with open(os.path.join(anydpi, "ic_launcher_round.xml"), "w") as f:
               f.write(xml)
-          print("Custom app icon applied successfully!")
+          print("App icon ready.")
+          EOF
+
+      - name: Pack Real Audio Tones from tones/ Folder
+        run: |
+          python3 - << 'EOF'
+          import os, re, shutil
+
+          raw_dir = "build-android/app/src/main/res/raw"
+          out_kt = "build-android/app/src/main/java/com/nbproject/sunoalarm/BundledTones.kt"
+          allowed = {'.mp3', '.ogg', '.wav', '.m4a'}
+          entries = []
+
+          if os.path.isdir("tones"):
+              files = sorted(os.listdir("tones"), key=lambda s: s.lower())
+              idx = 1
+              for fname in files:
+                  full = os.path.join("tones", fname)
+                  if not os.path.isfile(full):
+                      continue
+                  stem, ext = os.path.splitext(fname)
+                  ext_lo = ext.lower()
+                  if ext_lo not in allowed or os.path.getsize(full) < 1000:
+                      continue
+                  clean = re.sub(r'[^a-z0-9]+', '_', stem.lower()).strip('_')[:28] or 'clip'
+                  res_name = f"tone_{idx:02d}_{clean}"
+                  shutil.copyfile(full, os.path.join(raw_dir, f"{res_name}{ext_lo}"))
+                  label = re.sub(r'[_\-]+', ' ', stem).strip()
+                  label = re.sub(r'\s+', ' ', label).title()[:36] or f"Tone {idx}"
+                  label_esc = label.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$')
+                  entries.append(f'        BundledTone("raw:{res_name}", "{label_esc}", R.raw.{res_name})')
+                  idx += 1
+
+          body = ",\n".join(entries)
+          kt = (
+              "package com.nbproject.sunoalarm\n\n"
+              "data class BundledTone(val id: String, val name: String, val resId: Int)\n\n"
+              "object BundledTones {\n"
+              "    val list: List<BundledTone> = listOf(\n"
+              + (body + "\n" if body else "")
+              + "    )\n"
+              "}\n"
+          )
+          with open(out_kt, "w", encoding="utf-8") as f:
+              f.write(kt)
+          print(f"Packed {len(entries)} bundled tone(s).")
           EOF
 
       - name: Compile Unsigned Release APK
         run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleRelease
+          cd build-android
+          gradle assembleRelease --no-daemon
 
       - name: Sign Release APK
         id: sign
@@ -164,7 +449,7 @@ jobs:
           BUILD_TOOLS=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
 
           "$BUILD_TOOLS/zipalign" -p -f 4 \
-            android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            build-android/app/build/outputs/apk/release/app-release-unsigned.apk \
             SunoAlarm-aligned.apk
 
           "$BUILD_TOOLS/apksigner" sign \
@@ -180,7 +465,7 @@ jobs:
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: SunoAlarm-v2.0-Release-APK
+          name: SunoAlarm-v3.0-Release-APK
           path: ${{ env.APK_NAME }}
 
       - name: Upload Signing Key Backup
