@@ -1025,9 +1025,10 @@ fun SunoBottomBar(
     val c = Suno.colors
     val ctx = LocalContext.current
     val items = listOf(
-        Triple("Alarms", Icons.Rounded.Alarm, AlarmOut),
-        Triple("Voice", Icons.Rounded.Mic, MicOut),
-        Triple("Settings", Icons.Rounded.Settings, SettingsOut)
+                Triple("Alarms", Icons.Rounded.Alarm, Icons.Outlined.AlarmOut),
+        Triple("Voice", Icons.Rounded.Mic, Icons.Outlined.MicOut),
+        Triple("Settings", Icons.Rounded.Settings, Icons.Outlined.SettingsOut)
+
     )
     Column(
         modifier = modifier
