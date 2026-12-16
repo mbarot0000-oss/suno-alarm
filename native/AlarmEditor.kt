@@ -2,7 +2,6 @@ package com.nbproject.sunoalarm
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -12,7 +11,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.*
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,12 +27,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
-
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import kotlin.math.roundToInt
 
 internal val MODE_OPTS = listOf(
     "normal" to "Normal",
@@ -38,17 +44,20 @@ internal val MODE_OPTS = listOf(
 internal val SNOOZE_OPTS = listOf(1, 3, 5, 10, 15, 30).map { SheetOption(it, "$it min") }
 internal val FADE_OPTS = listOf(0, 4, 6, 12, 20, 30).map { SheetOption(it, if (it == 0) "Off" else "$it sec") }
 internal val AUTO_STOP_OPTS = listOf(1, 5, 10, 15, 30).map { SheetOption(it, "$it min") }
+
 internal val VOL_KEY_OPTS = listOf(
     SheetOption("snooze", "Snooze alarm"),
     SheetOption("stop", "Stop alarm", "Ignored for Math or Shake"),
     SheetOption("none", "Do nothing")
 )
+
 internal val DISMISS_OPTS = listOf(
-    SheetOption("slide", "Slide to Stop", "Swipe across the bar"),
-    SheetOption("tap", "Single Tap", "One tap dismiss button"),
-    SheetOption("math", "Math Puzzle", "Solve a quick sum"),
-    SheetOption("shake", "Shake Phone", "Shake to turn off")
+    SheetOption("slide", "Slide to stop", "Swipe across the bar"),
+    SheetOption("tap", "Single tap", "One-tap stop button"),
+    SheetOption("math", "Math puzzle", "Solve a quick sum"),
+    SheetOption("shake", "Shake phone", "Shake to turn off")
 )
+
 internal val VIBE_OPTS = listOf(
     SheetOption("heartbeat", "Heartbeat"),
     SheetOption("gentle", "Gentle"),
@@ -110,15 +119,16 @@ internal fun AlarmEditorOverlay(
     val c = Suno.colors
     val ctx = LocalContext.current
     val scroll = rememberScrollState()
-    var activeSheet by remember { mutableStateOf("") }
+    val isScrolled by remember { derivedStateOf { scroll.value > 8 } }
+    var sheet by remember { mutableStateOf("") }
 
     fun closeSheet() {
-        if (activeSheet == "tone") onStopPreview()
-        activeSheet = ""
+        if (sheet == "tone") onStopPreview()
+        sheet = ""
     }
 
     BackHandler {
-        if (activeSheet.isNotEmpty()) closeSheet() else onCancel()
+        if (sheet.isNotEmpty()) closeSheet() else onCancel()
     }
 
     Column(
@@ -129,44 +139,43 @@ internal fun AlarmEditorOverlay(
             .statusBarsPadding()
             .imePadding()
     ) {
-        // Editor Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (scroll.value > 8) c.bgElevated else c.bg)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .background(if (isScrolled) c.bgElevated else c.bg)
+                .height(54.dp)
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "Cancel",
                 color = c.textSub,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = 15.5.sp,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(onClick = onCancel)
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             )
             Text(
-                text = if (isNew) "New Alarm" else "Edit Alarm",
+                text = if (isNew) "New alarm" else "Edit alarm",
                 color = c.text,
-                fontSize = 17.sp,
+                fontSize = 17.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
             )
             Text(
                 text = "Save",
                 color = c.accent,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(onClick = onSave)
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             )
         }
-        if (scroll.value > 8) HorizontalDivider(thickness = 0.6.dp, color = c.divider)
+        if (isScrolled) HorizontalDivider(thickness = 0.5.dp, color = c.divider)
 
         Column(
             modifier = Modifier
@@ -175,7 +184,7 @@ internal fun AlarmEditorOverlay(
                 .padding(horizontal = 16.dp)
                 .navigationBarsPadding()
         ) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
 
             key(draft.id) {
                 TimeWheelPicker(
@@ -190,11 +199,12 @@ internal fun AlarmEditorOverlay(
                 text = "Rings ${TimeUtils.formatCountdown(nextMs)}",
                 color = c.accent,
                 fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
+                style = TextStyle(fontFeatureSettings = "tnum"),
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
@@ -212,87 +222,86 @@ internal fun AlarmEditorOverlay(
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(22.dp))
 
-            SunoGroup {
+            SunoGroup(elevation = 1.dp) {
                 SunoRow(
                     title = "Repeat",
                     trailingText = TimeUtils.repeatLabel(draft.days),
                     showChevron = true,
-                    onClick = { activeSheet = "repeat" }
+                    onClick = { sheet = "repeat" }
                 )
                 SunoDivider()
-                Box(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Box(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
                     SunoTextField(
                         value = draft.title,
                         onValueChange = { onDraftChange(draft.copy(title = it)) },
-                        placeholder = "Label (e.g. Morning Wake-up)",
-                        maxChars = 50
+                        placeholder = "Label",
+                        maxChars = 50,
+                        containerColor = Color.Transparent
                     )
                 }
             }
 
             SunoSectionHeader("Voice")
             SunoSegmented(
-                options = listOf(false to "Voice Message", true to "My Voice"),
+                options = listOf(false to "Voice message", true to "My voice"),
                 selected = draft.useVoiceClip,
                 onSelect = { useClip ->
-                    onStopPreview()
-                    onDraftChange(draft.copy(useVoiceClip = useClip))
+                    if (!isRecording && useClip != draft.useVoiceClip) {
+                        onStopPreview()
+                        onDraftChange(draft.copy(useVoiceClip = useClip))
+                    }
                 }
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             if (!draft.useVoiceClip) {
-                SunoGroup {
-                    Column(Modifier.padding(14.dp)) {
-                        SunoSegmented(
-                            options = LANG_OPTIONS.map { it.code to it.label },
-                            selected = draft.lang,
-                            onSelect = { code ->
-                                val oldP = langOf(draft.lang).prefix
-                                val newP = langOf(code).prefix
-                                val keep = draft.speakPrefix.isNotBlank() && draft.speakPrefix.trim() != oldP
-                                onDraftChange(draft.copy(lang = code, speakPrefix = if (keep) draft.speakPrefix else newP))
-                            }
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        SunoTextField(
-                            value = draft.message,
-                            onValueChange = { onDraftChange(draft.copy(message = it)) },
-                            placeholder = "Write message to speak aloud...",
-                            singleLine = false,
-                            minLines = 3,
-                            maxChars = 260,
-                            trailing = {
-                                SunoIconCircle(
-                                    icon = Icons.Rounded.Mic,
-                                    contentDescription = "Speak",
-                                    size = 36.dp,
-                                    iconSize = 18.dp,
-                                    onClick = onDictateMsg
-                                )
-                            }
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        SunoSoftButton(
-                            text = if (playingKey == "ed_tts") "Stop Preview" else "Preview Voice",
-                            icon = if (playingKey == "ed_tts") Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
-                            tinted = true,
-                            compact = true,
-                            onClick = {
-                                val msg = draft.message.trim().ifEmpty { langOf(draft.lang).sample }
-                                val spoken = if (draft.speakTime) {
-                                    val pref = draft.speakPrefix.trim().ifEmpty { langOf(draft.lang).prefix }
-                                    "$pref. ${TimeUtils.formatShortTime(draft.lang)}. $msg"
-                                } else msg
-                                onPreviewTts("ed_tts", spoken, draft.lang, draft.rate, draft.pitch)
-                            }
+                SunoTextField(
+                    value = draft.message,
+                    onValueChange = { onDraftChange(draft.copy(message = it)) },
+                    placeholder = "Type what should be spoken...",
+                    singleLine = false,
+                    minLines = 3,
+                    maxChars = 260,
+                    containerColor = c.surface,
+                    trailing = {
+                        SunoIconCircle(
+                            icon = Icons.Rounded.Mic,
+                            contentDescription = "Speak",
+                            size = 34.dp,
+                            iconSize = 18.dp,
+                            onClick = onDictateMsg
                         )
                     }
+                )
+                Spacer(Modifier.height(10.dp))
+                SunoSoftButton(
+                    text = if (playingKey == "ed_tts") "Stop preview" else "Preview voice",
+                    icon = if (playingKey == "ed_tts") Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                    tinted = true,
+                    compact = true,
+                    onClick = {
+                        val msg = draft.message.trim().ifEmpty { langOf(draft.lang).sample }
+                        val spoken = if (draft.speakTime) {
+                            val pref = draft.speakPrefix.trim().ifEmpty { langOf(draft.lang).prefix }
+                            "$pref. ${TimeUtils.formatShortTime(draft.lang)}. $msg"
+                        } else msg
+                        onPreviewTts("ed_tts", spoken, draft.lang, draft.rate, draft.pitch)
+                    }
+                )
+                Spacer(Modifier.height(14.dp))
+
+                SunoGroup(elevation = 1.dp) {
+                    SunoRow(
+                        title = "Language",
+                        trailingText = langOf(draft.lang).label,
+                        showChevron = true,
+                        onClick = { sheet = "lang" }
+                    )
                     SunoDivider()
                     SunoRow(
-                        title = "Speak Current Time",
+                        title = "Speak current time",
                         subtitle = "Announce time before message",
                         trailingContent = {
                             SunoSwitch(
@@ -315,35 +324,38 @@ internal fun AlarmEditorOverlay(
                         }
                     }
                     SunoDivider()
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                         SunoSlider(
-                            label = "Voice Speed",
+                            label = "Speed",
                             valueText = String.format(Locale.US, "%.2fx", draft.rate),
                             value = draft.rate,
                             valueRange = 0.6f..1.4f,
                             steps = 15,
-                            onValueChange = { onDraftChange(draft.copy(rate = (it * 20).toInt() / 20f)) }
+                            onValueChange = { onDraftChange(draft.copy(rate = (it * 20).roundToInt() / 20f)) }
                         )
+                    }
+                    SunoDivider()
+                    Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                         SunoSlider(
-                            label = "Voice Pitch",
+                            label = "Pitch",
                             valueText = String.format(Locale.US, "%.2f", draft.pitch),
                             value = draft.pitch,
                             valueRange = 0.7f..1.35f,
                             steps = 12,
-                            onValueChange = { onDraftChange(draft.copy(pitch = (it * 20).toInt() / 20f)) }
+                            onValueChange = { onDraftChange(draft.copy(pitch = (it * 20).roundToInt() / 20f)) }
                         )
                     }
                 }
 
                 SunoSectionHeader("Sound")
-                SunoGroup {
+                SunoGroup(elevation = 1.dp) {
                     SunoRow(
-                        title = "Alarm Tone",
+                        title = "Alarm tone",
                         trailingText = ToneRepo.toneLabel(draft.sound, systemTones, customAudios),
                         showChevron = true,
                         onClick = {
                             onRefreshTones()
-                            activeSheet = "tone"
+                            sheet = "tone"
                         }
                     )
                 }
@@ -360,30 +372,30 @@ internal fun AlarmEditorOverlay(
             }
 
             SunoSectionHeader("Options")
-            SunoGroup {
-                SunoRow("Dismiss Method", trailingText = labelOfDismiss(draft.dismissMode), showChevron = true) { activeSheet = "dismiss" }
+            SunoGroup(elevation = 1.dp) {
+                SunoRow(title = "Dismiss method", trailingText = labelOfDismiss(draft.dismissMode), showChevron = true, onClick = { sheet = "dismiss" })
                 SunoDivider()
-                SunoRow("Snooze", trailingText = "${draft.snoozeMin} min", showChevron = true) { activeSheet = "snooze" }
+                SunoRow(title = "Snooze", trailingText = "${draft.snoozeMin} min", showChevron = true, onClick = { sheet = "snooze" })
                 SunoDivider()
-                SunoRow("Vibration", trailingText = labelOfVibe(draft.vibratePattern), showChevron = true) { activeSheet = "vibe" }
+                SunoRow(title = "Vibration", trailingText = labelOfVibe(draft.vibratePattern), showChevron = true, onClick = { sheet = "vibe" })
                 SunoDivider()
-                SunoRow("Fade-In", trailingText = if (draft.fadeInSec == 0) "Off" else "${draft.fadeInSec} sec", showChevron = true) { activeSheet = "fade" }
+                SunoRow(title = "Fade-in", trailingText = if (draft.fadeInSec == 0) "Off" else "${draft.fadeInSec} sec", showChevron = true, onClick = { sheet = "fade" })
                 SunoDivider()
-                SunoRow("Alarm Mode", trailingText = labelOfMode(draft.alarmMode), showChevron = true) { activeSheet = "mode" }
+                SunoRow(title = "Alarm mode", trailingText = labelOfMode(draft.alarmMode), showChevron = true, onClick = { sheet = "mode" })
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(22.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SunoSoftButton("Test Alarm", onClick = onTest, tinted = true, modifier = Modifier.weight(1f))
+                SunoSoftButton("Test alarm", onClick = onTest, tinted = true, modifier = Modifier.weight(1f))
                 if (!isNew) {
                     SunoSoftButton("Delete", onClick = onDelete, danger = true, modifier = Modifier.weight(1f))
                 }
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(32.dp))
         }
     }
 
-    when (activeSheet) {
+    when (sheet) {
         "repeat" -> RepeatSheet(
             selected = draft.days,
             onApply = { onDraftChange(draft.copy(days = it)) },
@@ -402,13 +414,25 @@ internal fun AlarmEditorOverlay(
             onImport = onImportAudio,
             onDismiss = ::closeSheet
         )
-        "dismiss" -> SunoOptionSheet("Dismiss Method", DISMISS_OPTS, draft.dismissMode, { onDraftChange(draft.copy(dismissMode = it)) }, ::closeSheet)
-        "snooze" -> SunoOptionSheet("Snooze Duration", SNOOZE_OPTS, draft.snoozeMin, { onDraftChange(draft.copy(snoozeMin = it)) }, ::closeSheet)
+        "lang" -> SunoOptionSheet(
+            title = "Language",
+            options = LANG_OPTIONS.map { SheetOption(it.code, it.label) },
+            selected = draft.lang,
+            onSelect = { code ->
+                val oldP = langOf(draft.lang).prefix
+                val newP = langOf(code).prefix
+                val keep = draft.speakPrefix.isNotBlank() && draft.speakPrefix.trim() != oldP
+                onDraftChange(draft.copy(lang = code, speakPrefix = if (keep) draft.speakPrefix else newP))
+            },
+            onDismiss = ::closeSheet
+        )
+        "dismiss" -> SunoOptionSheet("Dismiss method", DISMISS_OPTS, draft.dismissMode, { onDraftChange(draft.copy(dismissMode = it)) }, ::closeSheet)
+        "snooze" -> SunoOptionSheet("Snooze duration", SNOOZE_OPTS, draft.snoozeMin, { onDraftChange(draft.copy(snoozeMin = it)) }, ::closeSheet)
         "vibe" -> SunoOptionSheet("Vibration", VIBE_OPTS, draft.vibratePattern, { onDraftChange(draft.copy(vibratePattern = it)) }, ::closeSheet)
-        "fade" -> SunoOptionSheet("Volume Fade-In", FADE_OPTS, draft.fadeInSec, { onDraftChange(draft.copy(fadeInSec = it)) }, ::closeSheet)
+        "fade" -> SunoOptionSheet("Volume fade-in", FADE_OPTS, draft.fadeInSec, { onDraftChange(draft.copy(fadeInSec = it)) }, ::closeSheet)
         "mode" -> SunoOptionSheet(
-            "Alarm Mode",
-            listOf(SheetOption("default", "Use Global Default")) + MODE_OPTS.map { SheetOption(it.first, it.second) },
+            "Alarm mode",
+            listOf(SheetOption("default", "Use global default")) + MODE_OPTS.map { SheetOption(it.first, it.second) },
             draft.alarmMode.ifBlank { "default" },
             { onDraftChange(draft.copy(alarmMode = it)) },
             ::closeSheet
@@ -427,35 +451,44 @@ private fun VoiceRecorderCard(
     onDelete: () -> Unit
 ) {
     val c = Suno.colors
-    SunoGroup {
+    SunoGroup(elevation = 1.dp) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 modifier = Modifier
-                    .size(72.dp)
-                    .tactileAccent(shape = CircleShape, elevation = 10.dp, danger = true)
-                    .clickable(onClick = onToggleRec),
+                    .size(84.dp)
+                    .clip(CircleShape)
+                    .background(if (isRecording) c.dangerSoft else Color.Transparent),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (isRecording) Icons.Rounded.Stop else Icons.Rounded.Mic,
-                    contentDescription = "Record",
-                    tint = Color.White,
-                    modifier = Modifier.size(30.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(66.dp)
+                        .clip(CircleShape)
+                        .background(c.danger)
+                        .clickable(onClick = onToggleRec),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isRecording) Icons.Rounded.Stop else Icons.Rounded.Mic,
+                        contentDescription = "Record",
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = when {
                     isRecording -> "00:${recSeconds.coerceAtMost(30).toString().padStart(2, '0')}"
-                    hasClip -> "Voice Clip Saved"
+                    hasClip -> "Voice clip saved"
                     else -> "00:00"
                 },
                 color = c.text,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.SemiBold,
                 style = TextStyle(fontFeatureSettings = "tnum")
             )
             Spacer(Modifier.height(4.dp))
@@ -470,10 +503,10 @@ private fun VoiceRecorderCard(
                 textAlign = TextAlign.Center
             )
             if (hasClip && !isRecording) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SunoSoftButton(
-                        text = if (isPlaying) "Stop" else "Play Clip",
+                        text = if (isPlaying) "Stop" else "Play clip",
                         icon = if (isPlaying) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
                         tinted = true,
                         compact = true,
@@ -502,8 +535,9 @@ private fun RepeatSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = c.surface,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = c.textMuted.copy(alpha = 0.35f)) }
+        containerColor = if (c.isLight) Color.White else Color(0xFF1C1C1E),
+        contentColor = c.text,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = c.textMuted.copy(alpha = 0.45f)) }
     ) {
         Column(
             modifier = Modifier
@@ -512,25 +546,29 @@ private fun RepeatSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp)
         ) {
-            Text("Repeat", color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Repeat", color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 DAY_SHORT.forEachIndexed { idx, lbl ->
                     val on = days.contains(idx)
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .height(42.dp)
+                            .clip(CircleShape)
                             .background(if (on) c.accent else c.well)
-                            .border(0.7.dp, if (on) Color.Transparent else c.stroke, RoundedCornerShape(12.dp))
-                            .clickable {
+                            .clickable(remember { MutableInteractionSource() }, indication = null) {
                                 PermUtils.haptic(ctx, "tick")
                                 days = if (on) days - idx else days + idx
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(lbl, color = if (on) Color.White else c.textSub, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = lbl,
+                            color = if (on) Color.White else c.textSub,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
                     }
                 }
             }
@@ -543,19 +581,32 @@ private fun RepeatSheet(
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 presets.forEach { (name, set) ->
-                    SunoSoftButton(
-                        text = name,
-                        tinted = days == set,
-                        compact = true,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            PermUtils.haptic(ctx, "tick")
-                            days = set
-                        }
-                    )
+                    val sel = days == set
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .background(if (sel) c.accentSoft else c.well)
+                            .clickable(remember { MutableInteractionSource() }, indication = null) {
+                                PermUtils.haptic(ctx, "tick")
+                                days = set
+                            }
+                            .padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = name,
+                            color = if (sel) c.accent else c.textSub,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             SunoPrimaryButton(
                 text = "Done",
                 modifier = Modifier.fillMaxWidth(),
@@ -587,8 +638,9 @@ private fun TonePickerSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = c.surface,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = c.textMuted.copy(alpha = 0.35f)) }
+        containerColor = if (c.isLight) Color.White else Color(0xFF1C1C1E),
+        contentColor = c.text,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = c.textMuted.copy(alpha = 0.45f)) }
     ) {
         Column(
             modifier = Modifier
@@ -597,12 +649,12 @@ private fun TonePickerSheet(
                 .navigationBarsPadding()
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Alarm Tone", color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                SunoSoftButton("+ MP3", tinted = true, compact = true, onClick = onImport)
+                Text("Alarm tone", color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                SunoSoftButton("Import", icon = Icons.Rounded.Add, tinted = true, compact = true, onClick = onImport)
             }
             Column(
                 modifier = Modifier
@@ -610,31 +662,31 @@ private fun TonePickerSheet(
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 18.dp)
             ) {
-                TonePickRow("Default Alarm", "Phone default ringtone", selected == "sys:default", playingKey == "tp_sys:default", true, { onPick("sys:default") }, { onPreview("sys:default") })
-                SunoDivider()
-                TonePickRow("Voice Only", "No background ringtone", selected == "none", false, false, { onPick("none") }, {})
+                TonePickRow("Default alarm", "Phone default ringtone", selected == "sys:default", playingKey == "tp_sys:default", true, { onPick("sys:default") }, { onPreview("sys:default") })
+                SunoDivider(startIndent = 64.dp)
+                TonePickRow("Voice only", "No background ringtone", selected == "none", false, false, { onPick("none") }, {})
 
                 if (BundledTones.list.isNotEmpty()) {
-                    SunoSectionHeader("Built-in Tones", Modifier.padding(horizontal = 16.dp))
+                    SunoSectionHeader("Built-in tones", Modifier.padding(horizontal = 8.dp))
                     BundledTones.list.forEachIndexed { i, t ->
                         TonePickRow(t.name, "Bundled audio", selected == t.id, playingKey == "tp_${t.id}", true, { onPick(t.id) }, { onPreview(t.id) })
-                        if (i < BundledTones.list.lastIndex) SunoDivider()
+                        if (i < BundledTones.list.lastIndex) SunoDivider(startIndent = 64.dp)
                     }
                 }
 
                 if (customAudios.isNotEmpty()) {
-                    SunoSectionHeader("Custom Audio", Modifier.padding(horizontal = 16.dp))
+                    SunoSectionHeader("Custom audio", Modifier.padding(horizontal = 8.dp))
                     customAudios.forEachIndexed { i, ca ->
                         TonePickRow(ca.name, ca.ext.uppercase(Locale.ROOT), selected == ca.id, playingKey == "tp_${ca.id}", true, { onPick(ca.id) }, { onPreview(ca.id) })
-                        if (i < customAudios.lastIndex) SunoDivider()
+                        if (i < customAudios.lastIndex) SunoDivider(startIndent = 64.dp)
                     }
                 }
 
                 if (systemTones.isNotEmpty()) {
-                    SunoSectionHeader("Phone Alarm Tones", Modifier.padding(horizontal = 16.dp))
+                    SunoSectionHeader("Phone alarm tones", Modifier.padding(horizontal = 8.dp))
                     systemTones.forEachIndexed { i, st ->
                         TonePickRow(st.title, "System tone", selected == st.id, playingKey == "tp_${st.id}", true, { onPick(st.id) }, { onPreview(st.id) })
-                        if (i < systemTones.lastIndex) SunoDivider()
+                        if (i < systemTones.lastIndex) SunoDivider(startIndent = 64.dp)
                     }
                 }
             }
@@ -656,7 +708,7 @@ private fun TonePickRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(remember { MutableInteractionSource() }, ripple(color = c.text.copy(alpha = 0.14f)), onClick = onPick)
+            .clickable(remember { MutableInteractionSource() }, ripple(color = c.text.copy(alpha = 0.12f)), onClick = onPick)
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -664,14 +716,14 @@ private fun TonePickRow(
             SunoIconCircle(
                 icon = if (isPlaying) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
                 contentDescription = "Preview",
-                size = 38.dp,
+                size = 36.dp,
                 iconSize = 18.dp,
                 active = isPlaying,
                 onClick = onPreview
             )
         } else {
             Box(
-                modifier = Modifier.size(38.dp).clip(CircleShape).background(c.well),
+                modifier = Modifier.size(36.dp).clip(CircleShape).background(c.well),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Rounded.VolumeOff, null, tint = c.textMuted, modifier = Modifier.size(18.dp))
@@ -679,8 +731,21 @@ private fun TonePickRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, color = if (isSelected) c.accent else c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = c.textSub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = title,
+                color = if (isSelected) c.accent else c.text,
+                fontSize = 15.sp,
+                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                color = c.textSub,
+                fontSize = 12.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         if (isSelected) {
             Spacer(Modifier.width(8.dp))
