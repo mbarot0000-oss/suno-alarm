@@ -1,0 +1,2971 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>SunoAlarm</title>
+<style>
+:root {
+  --bg: #0D0F12;
+  --bg-2: #12151B;
+  --surf: #171B23;
+  --surf-top: #1E242F;
+  --surf-bot: #13171E;
+  --well: #0A0C0F;
+  --border: #262C38;
+  --depth: #060709;
+  --hi: rgba(255,255,255,0.09);
+  --shadow: rgba(0,0,0,0.55);
+  --well-in: rgba(0,0,0,0.75);
+  --text: #F3F5F8;
+  --muted: #8F99AB;
+  --clock: #FFB84D;
+  --clock-glow: rgba(255,184,77,0.18);
+  --accent: #FF6B2B;
+  --accent-top: #FF824A;
+  --accent-bot: #E05014;
+  --accent-depth: #8C2D06;
+  --accent-soft: rgba(255,107,43,0.15);
+  --danger: #EF4444;
+  --danger-top: #F85C5C;
+  --danger-bot: #CC2B2B;
+  --danger-depth: #7A1414;
+  --ok: #22C55E;
+  --ok-soft: rgba(34,197,94,0.14);
+  --warn: #F59E0B;
+  --warn-soft: rgba(245,158,11,0.16);
+  --nav-bg: rgba(19,23,30,0.94);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+[data-theme="ceramic"] {
+  --bg: #F2EFE9;
+  --bg-2: #EAE5DC;
+  --surf: #FFFFFF;
+  --surf-top: #FFFFFF;
+  --surf-bot: #F3EFE8;
+  --well: #E4DFD5;
+  --border: #D9D2C5;
+  --depth: #C5BDB0;
+  --hi: rgba(255,255,255,0.95);
+  --shadow: rgba(56,48,36,0.14);
+  --well-in: rgba(92,80,62,0.22);
+  --text: #161920;
+  --muted: #5F6673;
+  --clock: #14171D;
+  --clock-glow: rgba(234,88,12,0.06);
+  --accent: #EA580C;
+  --accent-top: #F97316;
+  --accent-bot: #D44B07;
+  --accent-depth: #8A2E03;
+  --accent-soft: rgba(234,88,12,0.12);
+  --danger: #DC2626;
+  --danger-top: #EF4444;
+  --danger-bot: #B91C1C;
+  --danger-depth: #7F1D1D;
+  --ok: #16A34A;
+  --ok-soft: rgba(22,163,74,0.12);
+  --warn: #D97706;
+  --warn-soft: rgba(217,119,6,0.13);
+  --nav-bg: rgba(252,250,247,0.95);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  overscroll-behavior: none;
+  overflow: hidden;
+  touch-action: manipulation;
+  -webkit-font-smoothing: antialiased;
+}
+input, textarea, select {
+  user-select: text;
+  -webkit-user-select: text;
+  font-family: inherit;
+  color: var(--text);
+}
+button {
+  font-family: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+svg { display: block; flex-shrink: 0; }
+
+/* App Shell */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-top: var(--safe-t);
+  background: var(--bg);
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px 10px;
+  flex-shrink: 0;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, var(--accent-top), var(--accent-bot));
+  box-shadow: 0 3px 0 var(--accent-depth), 0 6px 14px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.brand h1 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.main {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 16px calc(108px + var(--safe-b));
+}
+.main::-webkit-scrollbar { display: none; }
+.tab-pane { display: none; animation: fadeIn 0.16s ease; }
+.tab-pane.active { display: block; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 3D Surfaces */
+.card-3d {
+  background: linear-gradient(180deg, var(--surf-top), var(--surf-bot));
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 5px 0 var(--depth), 0 12px 24px var(--shadow), inset 0 1px 0 var(--hi);
+}
+.well-3d {
+  background: var(--well);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: inset 0 3px 8px var(--well-in), 0 1px 0 var(--hi);
+}
+.btn-3d {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(180deg, var(--surf-top), var(--surf-bot));
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 11px 16px;
+  box-shadow: 0 4px 0 var(--depth), 0 6px 14px var(--shadow), inset 0 1px 0 var(--hi);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.btn-3d:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--depth), 0 2px 6px var(--shadow), inset 0 1px 2px var(--well-in);
+}
+.btn-accent {
+  background: linear-gradient(180deg, var(--accent-top), var(--accent-bot));
+  border-color: var(--accent-depth);
+  color: #fff;
+  box-shadow: 0 4px 0 var(--accent-depth), 0 8px 18px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.38);
+}
+.btn-accent:active {
+  box-shadow: 0 1px 0 var(--accent-depth), 0 2px 8px var(--shadow), inset 0 2px 4px rgba(0,0,0,0.28);
+}
+.btn-danger {
+  background: linear-gradient(180deg, var(--danger-top), var(--danger-bot));
+  border-color: var(--danger-depth);
+  color: #fff;
+  box-shadow: 0 4px 0 var(--danger-depth), 0 8px 18px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.32);
+}
+.btn-danger:active {
+  box-shadow: 0 1px 0 var(--danger-depth), 0 2px 8px var(--shadow);
+}
+.btn-sm {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 var(--depth), 0 4px 10px var(--shadow), inset 0 1px 0 var(--hi);
+}
+.btn-sm.btn-accent {
+  box-shadow: 0 3px 0 var(--accent-depth), 0 4px 10px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.36);
+}
+.btn-icon {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 13px;
+}
+
+/* 3D Toggle Switch */
+.switch {
+  position: relative;
+  width: 56px;
+  height: 32px;
+  border-radius: 99px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 3px 7px var(--well-in), 0 1px 0 var(--hi);
+  transition: background 0.18s ease, border-color 0.18s ease;
+  flex-shrink: 0;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffffff, #cfd5df);
+  box-shadow: 0 2px 5px rgba(0,0,0,0.42), inset 0 1px 0 #fff;
+  transition: transform 0.18s cubic-bezier(0.22,1,0.36,1);
+}
+.switch.on {
+  background: linear-gradient(180deg, var(--accent-bot), var(--accent));
+  border-color: var(--accent-depth);
+  box-shadow: inset 0 2px 6px rgba(0,0,0,0.35), 0 0 14px var(--accent-soft);
+}
+.switch.on::after {
+  transform: translateX(24px);
+}
+
+/* Mode Pill */
+.mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 700;
+  background: linear-gradient(180deg, var(--surf-top), var(--surf-bot));
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 0 var(--depth), inset 0 1px 0 var(--hi);
+}
+.mode-pill:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--depth); }
+.mode-pill .m-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.mode-pill.is-silent .m-dot { background: var(--danger); }
+.mode-pill.is-vibrate .m-dot { background: var(--warn); }
+.mode-pill.is-sound .m-dot { background: var(--accent); }
+
+/* Hero Clock */
+.hero-clock {
+  padding: 18px 18px 16px;
+  margin-bottom: 14px;
+}
+.clock-screen {
+  padding: 18px 16px;
+  text-align: center;
+  background: radial-gradient(circle at 50% 20%, var(--clock-glow), transparent 70%), var(--well);
+}
+.clock-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+}
+.clock-time {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+  color: var(--clock);
+}
+.clock-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-variant-numeric: tabular-nums;
+}
+.clock-sec {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.1;
+}
+.clock-ampm {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: 0.5px;
+}
+.clock-date {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.next-bar {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0 4px;
+}
+.next-bar .next-lbl {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text);
+  min-width: 0;
+}
+.next-bar .next-lbl span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.next-bar .next-sub {
+  color: var(--accent);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Alert Banner */
+.perm-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: var(--warn-soft);
+  border: 1px solid var(--warn);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.perm-banner.show { display: flex; }
+
+/* Section Heading */
+.sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 4px 10px;
+}
+.sec-title {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+/* Alarm Cards */
+.alarm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.alarm-card {
+  padding: 16px 16px 14px;
+  transition: opacity 0.18s ease, transform 0.08s ease;
+}
+.alarm-card.off { opacity: 0.62; }
+.alarm-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.alarm-click {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.alarm-trow {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.alarm-hm {
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1.4px;
+  font-variant-numeric: tabular-nums;
+}
+.alarm-ap {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.alarm-in {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-left: 6px;
+}
+.alarm-title {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alarm-msg {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alarm-foot {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.day-dots {
+  display: flex;
+  gap: 4px;
+}
+.day-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--well);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.day-dot.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.day-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--well);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  max-width: 140px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tag.hot {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.empty-box {
+  padding: 36px 20px;
+  text-align: center;
+  color: var(--muted);
+}
+.empty-box h3 {
+  color: var(--text);
+  font-size: 17px;
+  margin: 12px 0 6px;
+}
+.empty-box p { font-size: 13px; line-height: 1.45; }
+
+/* FAB Dock */
+.fab-dock {
+  position: fixed;
+  right: 18px;
+  bottom: calc(84px + var(--safe-b));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 20;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.fab-dock.hide {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(16px) scale(0.9);
+}
+.fab-mic {
+  width: 50px;
+  height: 50px;
+  border-radius: 17px;
+  padding: 0;
+}
+.fab-add {
+  width: 60px;
+  height: 60px;
+  border-radius: 20px;
+  padding: 0;
+}
+
+/* Bottom Navigation */
+.bnav {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + var(--safe-b));
+  height: 62px;
+  padding: 6px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  border-radius: 20px;
+  background: var(--nav-bg);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 0 var(--depth), 0 14px 30px var(--shadow), inset 0 1px 0 var(--hi);
+  backdrop-filter: blur(14px);
+  z-index: 30;
+}
+.bnav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 14px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  transition: all 0.12s ease;
+}
+.bnav-btn.active {
+  color: #fff;
+  background: linear-gradient(180deg, var(--accent-top), var(--accent-bot));
+  box-shadow: 0 3px 0 var(--accent-depth), inset 0 1px 0 rgba(255,255,255,0.35);
+}
+
+/* Forms & Inputs */
+.field { margin-bottom: 16px; }
+.lbl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.inp, .ta {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 3px 7px var(--well-in), 0 1px 0 var(--hi);
+  font-size: 15px;
+  font-weight: 600;
+  outline: none;
+}
+.inp:focus, .ta:focus { border-color: var(--accent); }
+.ta { min-height: 82px; resize: none; line-height: 1.45; }
+.ta-wrap { position: relative; }
+.ta-wrap .ta { padding-right: 52px; }
+.ta-mic {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  padding: 0;
+}
+
+/* Segmented & Chips */
+.seg {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 5px;
+  border-radius: 16px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 3px 7px var(--well-in);
+}
+.seg.c3 { grid-template-columns: repeat(3, 1fr); }
+.seg.c4 { grid-template-columns: repeat(4, 1fr); }
+.seg-btn {
+  padding: 10px 6px;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.1s ease;
+}
+.seg-btn.active {
+  color: #fff;
+  background: linear-gradient(180deg, var(--accent-top), var(--accent-bot));
+  box-shadow: 0 3px 0 var(--accent-depth), inset 0 1px 0 rgba(255,255,255,0.34);
+}
+.chips {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.chip {
+  padding: 8px 12px;
+  border-radius: 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  background: linear-gradient(180deg, var(--surf-top), var(--surf-bot));
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 0 var(--depth), inset 0 1px 0 var(--hi);
+}
+.chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--depth); }
+.chip.active {
+  color: #fff;
+  background: linear-gradient(180deg, var(--accent-top), var(--accent-bot));
+  border-color: var(--accent-depth);
+  box-shadow: 0 3px 0 var(--accent-depth), inset 0 1px 0 rgba(255,255,255,0.34);
+}
+
+/* Range Slider */
+.slider-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.slider-box {
+  padding: 12px;
+  border-radius: 14px;
+}
+.slider-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.slider-top span:last-child { color: var(--accent); font-variant-numeric: tabular-nums; }
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--well);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 2px 4px var(--well-in);
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--accent-top), var(--accent-bot));
+  border: 2px solid #fff;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+}
+
+/* Sheets */
+.sheet {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-t);
+  transform: translateY(104%);
+  transition: transform 0.24s cubic-bezier(0.22,1,0.36,1);
+  pointer-events: none;
+}
+.sheet.open {
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.sheet.z70 { z-index: 70; }
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+  flex-shrink: 0;
+}
+.sheet-head h2 {
+  font-size: 17px;
+  font-weight: 800;
+}
+.sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 16px calc(36px + var(--safe-b));
+  -webkit-overflow-scrolling: touch;
+}
+.sheet-body::-webkit-scrollbar { display: none; }
+
+/* 3D Time Picker */
+.picker-card {
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.picker-grid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.drum {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 96px;
+}
+.drum-step {
+  width: 72px;
+  height: 36px;
+  border-radius: 11px;
+  padding: 0;
+}
+.drum-val {
+  width: 100%;
+  height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 50px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--clock);
+  border-radius: 18px;
+  touch-action: none;
+}
+.drum-colon {
+  font-size: 40px;
+  font-weight: 800;
+  color: var(--muted);
+  padding-bottom: 4px;
+}
+.ampm-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-left: 4px;
+}
+.ampm-btn {
+  width: 58px;
+  height: 46px;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.picker-sub {
+  text-align: center;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.nudge-row {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+/* Day Picker */
+.days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.day-btn {
+  height: 42px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+  background: linear-gradient(180deg, var(--surf-top), var(--surf-bot));
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 0 var(--depth), inset 0 1px 0 var(--hi);
+}
+.day-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--depth); }
+.day-btn.active {
+  color: #fff;
+  background: linear-gradient(180deg, var(--accent-top), var(--accent-bot));
+  border-color: var(--accent-depth);
+  box-shadow: 0 3px 0 var(--accent-depth), inset 0 1px 0 rgba(255,255,255,0.34);
+}
+
+/* Row Button */
+.row-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--surf-top), var(--surf-bot));
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 0 var(--depth), inset 0 1px 0 var(--hi);
+}
+.row-item + .row-item { margin-top: 9px; }
+.row-item.tap:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--depth); }
+.row-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.row-ic {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.row-ic.ok { background: var(--ok-soft); color: var(--ok); }
+.row-ic.warn { background: var(--warn-soft); color: var(--warn); }
+.row-txt { min-width: 0; }
+.row-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-sub {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+/* Recorder */
+.rec-box {
+  padding: 20px 16px;
+  text-align: center;
+}
+.rec-btn {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  margin: 4px auto 12px;
+  background: linear-gradient(180deg, var(--danger-top), var(--danger-bot));
+  border: 3px solid var(--surf);
+  box-shadow: 0 6px 0 var(--danger-depth), 0 12px 24px var(--shadow), inset 0 2px 0 rgba(255,255,255,0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.rec-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--danger-depth); }
+.rec-btn.live { animation: recPulse 1s infinite; }
+@keyframes recPulse {
+  0%, 100% { box-shadow: 0 6px 0 var(--danger-depth), 0 0 0 0 rgba(239,68,68,0.55); }
+  50% { box-shadow: 0 6px 0 var(--danger-depth), 0 0 0 16px rgba(239,68,68,0); }
+}
+.rec-timer {
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.rec-status {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.rec-wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  margin: 12px 0;
+}
+.rec-wave span {
+  width: 4px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--border);
+  transition: height 0.15s ease, background 0.15s ease;
+}
+.rec-wave.live span {
+  background: var(--danger);
+  animation: wave 0.7s ease-in-out infinite;
+}
+.rec-wave.live span:nth-child(2) { animation-delay: 0.1s; }
+.rec-wave.live span:nth-child(3) { animation-delay: 0.2s; }
+.rec-wave.live span:nth-child(4) { animation-delay: 0.3s; }
+.rec-wave.live span:nth-child(5) { animation-delay: 0.15s; }
+.rec-wave.live span:nth-child(6) { animation-delay: 0.25s; }
+.rec-wave.live span:nth-child(7) { animation-delay: 0.05s; }
+@keyframes wave {
+  0%, 100% { height: 6px; }
+  50% { height: 24px; }
+}
+.rec-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* Dismiss Grid */
+.dismiss-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.d-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  background: linear-gradient(180deg, var(--surf-top), var(--surf-bot));
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 0 var(--depth), inset 0 1px 0 var(--hi);
+}
+.d-card.active {
+  color: #fff;
+  background: linear-gradient(180deg, var(--accent-top), var(--accent-bot));
+  border-color: var(--accent-depth);
+  box-shadow: 0 3px 0 var(--accent-depth), inset 0 1px 0 rgba(255,255,255,0.34);
+}
+
+/* Theme Preview Cards */
+.theme-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.t-card {
+  padding: 12px;
+  border-radius: 18px;
+  border: 2px solid var(--border);
+  background: var(--surf);
+  text-align: left;
+  box-shadow: 0 4px 0 var(--depth), inset 0 1px 0 var(--hi);
+}
+.t-card.active { border-color: var(--accent); }
+.t-swatch {
+  height: 54px;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.t-swatch.dark { background: linear-gradient(135deg, #1b202b, #0d0f12); border: 1px solid #2b3240; }
+.t-swatch.ceramic { background: linear-gradient(135deg, #ffffff, #e5dfd5); border: 1px solid #d0c8ba; }
+.t-bar { width: 42%; height: 8px; border-radius: 99px; }
+.t-dot { width: 16px; height: 16px; border-radius: 50%; }
+.t-name { font-size: 14px; font-weight: 800; }
+.t-desc { font-size: 11.5px; color: var(--muted); }
+
+/* Sound Picker Item */
+.tone-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  background: linear-gradient(180deg, var(--surf-top), var(--surf-bot));
+  border: 1px solid var(--border);
+  box-shadow: 0 3px 0 var(--depth), inset 0 1px 0 var(--hi);
+  margin-bottom: 9px;
+}
+.tone-item.active {
+  border-color: var(--accent);
+  box-shadow: 0 3px 0 var(--accent-depth), inset 0 1px 0 var(--hi);
+}
+.tone-main { flex: 1; min-width: 0; text-align: left; }
+
+/* Settings Group */
+.set-card {
+  padding: 16px;
+  margin-bottom: 14px;
+}
+.set-block + .set-block {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* Modal & Toast */
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 90;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+.modal-bg.open { opacity: 1; pointer-events: auto; }
+.modal-box {
+  width: 100%;
+  max-width: 360px;
+  padding: 20px;
+}
+.modal-box h3 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+.modal-box p { font-size: 13.5px; color: var(--muted); line-height: 1.45; margin-bottom: 18px; }
+.modal-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(88px + var(--safe-b));
+  transform: translate(-50%, 16px);
+  background: #1B2029;
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.14);
+  padding: 10px 16px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+  z-index: 120;
+  opacity: 0;
+  pointer-events: none;
+  max-width: 90vw;
+  text-align: center;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.foot-link {
+  text-align: center;
+  padding: 10px 0 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.foot-link a { color: var(--muted); text-decoration: underline; }
+.hidden { display: none !important; }
+.flex-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gap-8 { display: flex; gap: 8px; }
+.w-full { width: 100%; }
+.mt-10 { margin-top: 10px; }
+.mt-12 { margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>
+      </div>
+      <h1>SunoAlarm</h1>
+    </div>
+    <div class="top-actions">
+      <button class="mode-pill" id="topModeBtn" type="button" aria-label="Alarm mode">
+        <span class="m-dot"></span>
+        <span id="topModeTxt">Normal</span>
+      </button>
+      <button class="btn-3d btn-icon" id="topThemeBtn" type="button" aria-label="Switch theme"></button>
+    </div>
+  </header>
+
+  <main class="main" id="mainScroll">
+    <!-- TAB 1: ALARMS -->
+    <section class="tab-pane active" id="tab-alarms">
+      <div class="card-3d hero-clock">
+        <div class="well-3d clock-screen">
+          <div class="clock-row">
+            <span class="clock-time" id="liveHM">07:00</span>
+            <div class="clock-meta">
+              <span class="clock-sec" id="liveSec">00</span>
+              <span class="clock-ampm" id="liveAP">AM</span>
+            </div>
+          </div>
+          <div class="clock-date" id="liveDate">Wednesday, 16 Dec</div>
+        </div>
+        <div class="next-bar">
+          <div class="next-lbl">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="nextTitle">No active alarm</span>
+          </div>
+          <span class="next-sub" id="nextIn">Off</span>
+        </div>
+      </div>
+
+      <div class="perm-banner" id="permBanner">
+        <span id="permBannerTxt">Setup permissions so alarms ring on time</span>
+        <button class="btn-3d btn-sm btn-accent" id="permBannerBtn" type="button">Fix</button>
+      </div>
+
+      <div class="sec-head">
+        <span class="sec-title">Alarms</span>
+        <span class="sec-title" id="alarmCount">0</span>
+      </div>
+      <div class="alarm-list" id="alarmList"></div>
+    </section>
+
+    <!-- TAB 2: VOICE STUDIO -->
+    <section class="tab-pane" id="tab-studio">
+      <div class="card-3d set-card">
+        <div class="lbl">
+          <span>Voice Tester</span>
+          <button class="chip" id="stSpeakTimeBtn" type="button">Speak time: On</button>
+        </div>
+        <div class="seg c3" id="stLangSeg"></div>
+        <div class="ta-wrap mt-12">
+          <textarea class="ta" id="stMsg" placeholder="Type message to hear or speak using mic..."></textarea>
+          <button class="btn-3d ta-mic" id="stMicBtn" type="button" aria-label="Speak message">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+          </button>
+        </div>
+        <div class="slider-row mt-12">
+          <div class="well-3d slider-box">
+            <div class="slider-top"><span>Speed</span><span id="stRateVal">0.95x</span></div>
+            <input type="range" id="stRate" min="0.6" max="1.4" step="0.05" value="0.95">
+          </div>
+          <div class="well-3d slider-box">
+            <div class="slider-top"><span>Pitch</span><span id="stPitchVal">1.00</span></div>
+            <input type="range" id="stPitch" min="0.7" max="1.35" step="0.05" value="1.0">
+          </div>
+        </div>
+        <div class="gap-8 mt-12">
+          <button class="btn-3d w-full" id="stPlayBtn" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            Preview
+          </button>
+          <button class="btn-3d btn-accent w-full" id="stUseBtn" type="button">Set Alarm</button>
+        </div>
+      </div>
+
+      <div class="sec-head">
+        <span class="sec-title">Voice Routines</span>
+        <button class="btn-3d btn-sm" id="addPresetBtn" type="button">+ New Preset</button>
+      </div>
+      <div id="presetList"></div>
+
+      <div class="sec-head">
+        <span class="sec-title">Personal Voice Clips</span>
+        <button class="btn-3d btn-sm btn-accent" id="quickRecAlarmBtn" type="button">Record Alarm</button>
+      </div>
+      <div id="voiceClipList"></div>
+
+      <div class="sec-head">
+        <span class="sec-title">Custom Audio / MP3</span>
+        <button class="btn-3d btn-sm" id="studioImportBtn" type="button">+ Import</button>
+      </div>
+      <div id="customAudioList"></div>
+    </section>
+
+    <!-- TAB 3: SETTINGS -->
+    <section class="tab-pane" id="tab-settings">
+      <div class="card-3d set-card">
+        <div class="lbl"><span>Finish</span></div>
+        <div class="theme-grid">
+          <button class="t-card" data-set-theme="dark" type="button">
+            <div class="t-swatch dark">
+              <div class="t-bar" style="background:#FFB84D"></div>
+              <div class="t-dot" style="background:#FF6B2B"></div>
+            </div>
+            <div class="t-name">Dark</div>
+            <div class="t-desc">Obsidian finish</div>
+          </button>
+          <button class="t-card" data-set-theme="ceramic" type="button">
+            <div class="t-swatch ceramic">
+              <div class="t-bar" style="background:#161920"></div>
+              <div class="t-dot" style="background:#EA580C"></div>
+            </div>
+            <div class="t-name">Ceramic</div>
+            <div class="t-desc">Warm matte finish</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="card-3d set-card">
+        <div class="set-block">
+          <div class="lbl"><span>Global Alarm Mode</span></div>
+          <div class="seg c4" id="setModeSeg"></div>
+        </div>
+        <div class="set-block">
+          <div class="lbl"><span>Default Language</span></div>
+          <div class="seg c3" id="setLangSeg"></div>
+        </div>
+        <div class="set-block">
+          <div class="lbl"><span>Default Snooze</span></div>
+          <div class="chips" id="setSnoozeChips"></div>
+        </div>
+        <div class="set-block">
+          <div class="lbl"><span>Volume Fade-In</span></div>
+          <div class="chips" id="setFadeChips"></div>
+        </div>
+        <div class="set-block">
+          <div class="lbl"><span>Auto-Stop Ringing</span></div>
+          <div class="chips" id="setAutoStopChips"></div>
+        </div>
+        <div class="set-block">
+          <div class="lbl"><span>Volume Buttons</span></div>
+          <div class="seg c3" id="setVolKeySeg"></div>
+        </div>
+      </div>
+
+      <div class="sec-head" id="permSection">
+        <span class="sec-title">Permissions &amp; Voice Engine</span>
+        <button class="btn-3d btn-sm" id="refreshPermBtn" type="button">Refresh</button>
+      </div>
+      <div id="permList"></div>
+
+      <div class="mt-12">
+        <button class="btn-3d btn-accent w-full" id="setTestBtn" type="button">Test Alarm Screen Now</button>
+      </div>
+      <div class="foot-link">
+        <a href="https://mbarot0000-oss.github.io/suno-alarm/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>
+      </div>
+    </section>
+  </main>
+
+  <div class="fab-dock" id="fabDock">
+    <button class="btn-3d fab-mic" id="fabMicBtn" type="button" aria-label="Voice alarm">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+    </button>
+    <button class="btn-3d btn-accent fab-add" id="fabAddBtn" type="button" aria-label="Add alarm">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+
+  <nav class="bnav" aria-label="Navigation">
+    <button class="bnav-btn active" data-tab="alarms" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 1"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>
+      <span>Alarms</span>
+    </button>
+    <button class="bnav-btn" data-tab="studio" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+      <span>Voice Studio</span>
+    </button>
+    <button class="bnav-btn" data-tab="settings" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+</div>
+
+<!-- ALARM EDITOR SHEET -->
+<div class="sheet" id="editorSheet" aria-hidden="true">
+  <div class="sheet-head">
+    <button class="btn-3d btn-sm" id="edCancelBtn" type="button">Cancel</button>
+    <h2 id="edHeading">New Alarm</h2>
+    <button class="btn-3d btn-sm btn-accent" id="edSaveBtn" type="button">Save</button>
+  </div>
+  <div class="sheet-body" id="edBody">
+    <div class="card-3d picker-card">
+      <div class="picker-grid">
+        <div class="drum">
+          <button class="btn-3d drum-step" data-step="h" data-dir="1" type="button" aria-label="Increase hour">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="m18 15-6-6-6 6"/></svg>
+          </button>
+          <div class="well-3d drum-val" id="pkHour">07</div>
+          <button class="btn-3d drum-step" data-step="h" data-dir="-1" type="button" aria-label="Decrease hour">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <div class="drum-colon">:</div>
+        <div class="drum">
+          <button class="btn-3d drum-step" data-step="m" data-dir="1" type="button" aria-label="Increase minute">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="m18 15-6-6-6 6"/></svg>
+          </button>
+          <div class="well-3d drum-val" id="pkMin">00</div>
+          <button class="btn-3d drum-step" data-step="m" data-dir="-1" type="button" aria-label="Decrease minute">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <div class="ampm-col">
+          <button class="btn-3d ampm-btn" id="pkAM" type="button">AM</button>
+          <button class="btn-3d ampm-btn" id="pkPM" type="button">PM</button>
+        </div>
+      </div>
+      <div class="picker-sub" id="pkCountdown">Rings in 8 hr</div>
+      <div class="nudge-row">
+        <button class="chip" data-nudge="5" type="button">+5m</button>
+        <button class="chip" data-nudge="15" type="button">+15m</button>
+        <button class="chip" data-nudge="30" type="button">+30m</button>
+        <button class="chip" data-nudge="60" type="button">+1h</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="lbl"><span>Repeat</span><span id="edRepeatLbl">Once</span></div>
+      <div class="days-grid" id="edDaysGrid"></div>
+      <div class="chips" id="edDayPresets">
+        <button class="chip" data-dp="once" type="button">Once</button>
+        <button class="chip" data-dp="week" type="button">Mon–Fri</button>
+        <button class="chip" data-dp="end" type="button">Weekends</button>
+        <button class="chip" data-dp="all" type="button">Every day</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="lbl"><span>Label</span></div>
+      <input class="inp" id="edTitle" type="text" maxlength="50" placeholder="Morning Wake-up">
+    </div>
+
+    <div class="field">
+      <div class="lbl"><span>Voice Source</span></div>
+      <div class="seg" id="edSourceSeg">
+        <button class="seg-btn active" data-src="tts" type="button">Voice Message</button>
+        <button class="seg-btn" data-src="clip" type="button">My Voice</button>
+      </div>
+    </div>
+
+    <!-- TTS Section -->
+    <div id="edTtsWrap">
+      <div class="field">
+        <div class="lbl"><span>Language</span></div>
+        <div class="seg c3" id="edLangSeg"></div>
+      </div>
+
+      <div class="field">
+        <div class="lbl">
+          <span>Spoken Message</span>
+          <button class="chip" id="edTtsPreviewBtn" type="button">Preview voice</button>
+        </div>
+        <div class="ta-wrap">
+          <textarea class="ta" id="edMsg" maxlength="260" placeholder="Write what SunoAlarm should speak..."></textarea>
+          <button class="btn-3d ta-mic" id="edMicBtn" type="button" aria-label="Dictate message">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="row-item">
+          <div class="row-txt">
+            <div class="row-title">Speak Current Time</div>
+            <div class="row-sub">Announce time before message</div>
+          </div>
+          <button class="switch" id="edSpeakTimeSw" type="button" aria-label="Speak current time"></button>
+        </div>
+        <div class="mt-10 hidden" id="edPrefixWrap">
+          <input class="inp" id="edPrefix" type="text" maxlength="60" placeholder="Greeting before time">
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="slider-row">
+          <div class="well-3d slider-box">
+            <div class="slider-top"><span>Voice Speed</span><span id="edRateVal">0.95x</span></div>
+            <input type="range" id="edRate" min="0.6" max="1.4" step="0.05" value="0.95">
+          </div>
+          <div class="well-3d slider-box">
+            <div class="slider-top"><span>Voice Pitch</span><span id="edPitchVal">1.00</span></div>
+            <input type="range" id="edPitch" min="0.7" max="1.35" step="0.05" value="1.0">
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lbl"><span>Alarm Tone</span></div>
+        <button class="row-item tap w-full" id="edToneBtn" type="button">
+          <div class="row-left">
+            <div class="row-ic">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </div>
+            <div class="row-txt">
+              <div class="row-title" id="edToneName">Sunrise Chime</div>
+              <div class="row-sub">Built-in, system or custom MP3</div>
+            </div>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Personal Voice Recorder Section -->
+    <div id="edClipWrap" class="hidden">
+      <div class="card-3d rec-box field" id="recBox">
+        <button class="rec-btn" id="recBtn" type="button" aria-label="Record voice">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" id="recIcon"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/></svg>
+        </button>
+        <div class="rec-timer" id="recTimer">00:00</div>
+        <div class="rec-status" id="recStatus">Tap to record (max 30 sec)</div>
+        <div class="rec-wave" id="recWave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="rec-actions hidden" id="recActions">
+          <button class="btn-3d btn-sm" id="recPlayBtn" type="button">Play Clip</button>
+          <button class="btn-3d btn-sm btn-danger" id="recDelBtn" type="button">Delete</button>
+        </div>
+        <div class="row-sub mt-12">Plays your recorded voice directly when this alarm rings.</div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="lbl"><span>Dismiss Method</span></div>
+      <div class="dismiss-grid" id="edDismissGrid"></div>
+    </div>
+
+    <div class="field">
+      <div class="lbl"><span>Snooze</span></div>
+      <div class="chips" id="edSnoozeChips"></div>
+    </div>
+
+    <div class="field">
+      <div class="lbl"><span>Vibration</span></div>
+      <div class="chips" id="edVibChips"></div>
+    </div>
+
+    <div class="field">
+      <div class="lbl"><span>Fade-In</span></div>
+      <div class="chips" id="edFadeChips"></div>
+    </div>
+
+    <div class="field">
+      <div class="lbl"><span>Alarm Mode</span></div>
+      <div class="chips" id="edModeChips"></div>
+    </div>
+
+    <div class="gap-8 mt-12">
+      <button class="btn-3d w-full" id="edTestBtn" type="button">Test Alarm</button>
+      <button class="btn-3d btn-danger w-full hidden" id="edDelBtn" type="button">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- SOUND PICKER SHEET -->
+<div class="sheet z70" id="soundSheet" aria-hidden="true">
+  <div class="sheet-head">
+    <button class="btn-3d btn-sm" id="sndBackBtn" type="button">Back</button>
+    <h2>Alarm Tone</h2>
+    <button class="btn-3d btn-sm btn-accent" id="sndImportBtn" type="button">+ MP3</button>
+  </div>
+  <div class="sheet-body" id="soundList"></div>
+</div>
+
+<!-- NEW PRESET MODAL -->
+<div class="modal-bg" id="presetModal">
+  <div class="card-3d modal-box">
+    <h3>Save Voice Preset</h3>
+    <div class="field">
+      <input class="inp" id="prTitle" type="text" maxlength="40" placeholder="Preset title">
+    </div>
+    <div class="field">
+      <textarea class="ta" id="prMsg" maxlength="220" placeholder="Message to speak..."></textarea>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-3d" id="prCancelBtn" type="button">Cancel</button>
+      <button class="btn-3d btn-accent" id="prSaveBtn" type="button">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-bg" id="confirmModal">
+  <div class="card-3d modal-box">
+    <h3 id="cfTitle">Confirm</h3>
+    <p id="cfText"></p>
+    <div class="modal-btns">
+      <button class="btn-3d" id="cfCancelBtn" type="button">Cancel</button>
+      <button class="btn-3d btn-danger" id="cfOkBtn" type="button">Delete</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="audioFileInput" class="hidden" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac">
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORE_KEY = 'sunoalarm_v2_data';
+  const DAY_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const LANGS = [
+    { code: 'hi-IN', label: 'Hindi', prefix: 'अभी समय हुआ है', sample: 'सुप्रभात! उठने का समय हो गया है।' },
+    { code: 'gu-IN', label: 'Gujarati', prefix: 'અત્યારે સમય થયો છે', sample: 'સુપ્રભાત! ઉઠવાનો સમય થઈ ગયો છે.' },
+    { code: 'en-IN', label: 'English', prefix: 'The time is', sample: 'Good morning! Time to wake up.' }
+  ];
+  const TONES = [
+    { id: 'sunrise', name: 'Sunrise Chime', tag: 'Warm & melodic' },
+    { id: 'temple', name: 'Temple Bell', tag: 'Deep & peaceful' },
+    { id: 'crystal', name: 'Crystal Glow', tag: 'Bright & airy' },
+    { id: 'piano', name: 'Morning Piano', tag: 'Soft chords' },
+    { id: 'flute', name: 'Gentle Flute', tag: 'Calm acoustic' },
+    { id: 'kalimba', name: 'Kalimba Pluck', tag: 'Light wooden' },
+    { id: 'classic', name: 'Twin Bell', tag: 'Loud classic ring' },
+    { id: 'radar', name: 'Sharp Pulse', tag: 'Energetic wake' }
+  ];
+  const MODES = [
+    { id: 'normal', label: 'Normal' },
+    { id: 'sound', label: 'Sound' },
+    { id: 'vibrate', label: 'Vibrate' },
+    { id: 'silent', label: 'Silent' }
+  ];
+  const DISMISS = [
+    { id: 'slide', label: 'Slide', svg: '<path d="M5 12h14m-4-4 4 4-4 4"/>' },
+    { id: 'tap', label: 'Tap', svg: '<circle cx="12" cy="12" r="5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>' },
+    { id: 'math', label: 'Math', svg: '<path d="M5 12h6m-3-3v6m7-4h4m-4 4h4"/>' },
+    { id: 'shake', label: 'Shake', svg: '<rect x="7" y="4" width="10" height="16" rx="2"/><path d="m2 8 2 2-2 2m20-4-2 2 2 2"/>' }
+  ];
+  const VIBES = [
+    { id: 'heartbeat', label: 'Heartbeat' },
+    { id: 'gentle', label: 'Gentle' },
+    { id: 'strong', label: 'Strong' },
+    { id: 'none', label: 'Off' }
+  ];
+  const BUILTIN_PRESETS = [
+    { id: 'p_wake', title: 'Morning Wake-up', hour24: 6, minute: 30, days: [1,2,3,4,5],
+      msg: { 'hi-IN': 'सुप्रभात! उठने का समय हो गया है। आज का दिन शुभ हो।', 'gu-IN': 'સુપ્રભાત! ઉઠવાનો સમય થઈ ગયો છે. તમારો દિવસ શુભ રહે.', 'en-IN': 'Good morning! Time to wake up and start your day fresh.' } },
+    { id: 'p_med', title: 'Medicine Reminder', hour24: 9, minute: 0, days: [0,1,2,3,4,5,6],
+      msg: { 'hi-IN': 'कृपया अपनी दवाई समय पर ले लीजिए।', 'gu-IN': 'કૃપા કરીને તમારી દવા સમયસર લઈ લો.', 'en-IN': 'Reminder to take your medicine on time.' } },
+    { id: 'p_walk', title: 'Morning Walk', hour24: 6, minute: 0, days: [0,1,2,3,4,5,6],
+      msg: { 'hi-IN': 'सुबह की सैर का समय हो गया है, तैयार हो जाइए।', 'gu-IN': 'સવારની વોકનો સમય થઈ ગયો છે, તૈયાર થઈ જાઓ.', 'en-IN': 'Time for your morning walk. Put on your shoes!' } },
+    { id: 'p_water', title: 'Drink Water', hour24: 11, minute: 0, days: [0,1,2,3,4,5,6],
+      msg: { 'hi-IN': 'एक गिलास पानी पी लीजिए, शरीर को हाइड्रेट रखिए।', 'gu-IN': 'એક ગ્લાસ પાણી પી લો અને તાજગી જાળવી રાખો.', 'en-IN': 'Take a quick break and drink a glass of water.' } },
+    { id: 'p_pooja', title: 'Evening Prayer', hour24: 19, minute: 0, days: [0,1,2,3,4,5,6],
+      msg: { 'hi-IN': 'शाम की पूजा और आरती का समय हो गया है।', 'gu-IN': 'સાંજની પૂજા અને આરતીનો સમય થઈ ગયો છે.', 'en-IN': 'It is time for evening prayer.' } },
+    { id: 'p_nap', title: 'Power Nap', hour24: 14, minute: 30, days: [],
+      msg: { 'hi-IN': 'आराम पूरा हुआ, अब फिर से काम पर लग जाइए।', 'gu-IN': 'નાનો આરામ પૂરો થયો, હવે ફરી કામે લાગી જાઓ.', 'en-IN': 'Your power nap is over. Time to get back up!' } }
+  ];
+
+  const DEFAULT_SETTINGS = {
+    theme: 'dark',
+    mode: 'normal',
+    defaultLang: 'hi-IN',
+    snoozeMin: 5,
+    fadeInSec: 8,
+    autoStopMin: 10,
+    volumeKeyAction: 'snooze'
+  };
+
+  let state = loadState();
+  let activeTab = 'alarms';
+  let studioLang = state.settings.defaultLang;
+  let studioSpeakTime = true;
+  let systemTones = [];
+  let perms = { notifications: true, microphone: true, exactAlarm: true, fullScreenIntent: true, batteryUnrestricted: true };
+  let draft = null;
+  let isRecording = false;
+  let recStartMs = 0;
+  let recInterval = null;
+  let playingKey = '';
+  let confirmCb = null;
+  let toastTimer = null;
+  let webOscStop = null;
+  let webAudioUrls = {};
+  let lastLangPrefix = '';
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const uid = p => p + '_' + Date.now() + '_' + Math.floor(Math.random() * 900 + 100);
+  const langInfo = code => LANGS.find(l => l.code === code) || LANGS[0];
+
+  /* Native Bridge */
+  const isNative = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const plugin = () => (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SunoAlarm) || null;
+  async function native(method, args) {
+    const p = plugin();
+    if (!p || typeof p[method] !== 'function') return null;
+    try { return await p[method](args || {}); }
+    catch (e) { throw e; }
+  }
+  const haptic = (style = 'light') => {
+    const p = plugin();
+    if (p && p.haptic) p.haptic({ style }).catch(() => {});
+  };
+
+  /* Storage */
+  function loadState() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        return {
+          settings: Object.assign({}, DEFAULT_SETTINGS, raw.settings || {}),
+          alarms: Array.isArray(raw.alarms) ? raw.alarms : [],
+          customAudios: Array.isArray(raw.customAudios) ? raw.customAudios : [],
+          customPresets: Array.isArray(raw.customPresets) ? raw.customPresets : []
+        };
+      }
+    } catch (e) {}
+    return {
+      settings: Object.assign({}, DEFAULT_SETTINGS),
+      alarms: [{
+        id: 'alm_welcome',
+        title: 'Morning Wake-up',
+        message: LANGS[0].sample,
+        lang: 'hi-IN',
+        hour24: 7,
+        minute: 0,
+        days: [1,2,3,4,5],
+        enabled: false,
+        sound: 'sunrise',
+        useVoiceClip: false,
+        hasVoiceClip: false,
+        rate: 0.95,
+        pitch: 1.0,
+        snoozeMin: 5,
+        dismissMode: 'slide',
+        vibratePattern: 'heartbeat',
+        fadeInSec: 8,
+        speakTime: true,
+        speakPrefix: LANGS[0].prefix,
+        alarmMode: 'default'
+      }],
+      customAudios: [],
+      customPresets: []
+    };
+  }
+  function saveState() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function resolvedAlarmMode(a) {
+    return (a && a.alarmMode && a.alarmMode !== 'default') ? a.alarmMode : state.settings.mode;
+  }
+  async function syncNativeAlarms() {
+    const payload = state.alarms.map(a => ({
+      id: a.id,
+      title: a.title || 'SunoAlarm',
+      message: a.message || '',
+      lang: a.lang || 'hi-IN',
+      sound: a.sound || 'sunrise',
+      useVoiceClip: !!(a.useVoiceClip && a.hasVoiceClip),
+      rate: Number(a.rate) || 0.95,
+      pitch: Number(a.pitch) || 1.0,
+      snoozeMin: Number(a.snoozeMin) || state.settings.snoozeMin,
+      dismissMode: a.dismissMode || 'slide',
+      vibratePattern: a.vibratePattern || 'heartbeat',
+      fadeInSec: Number.isFinite(Number(a.fadeInSec)) ? Number(a.fadeInSec) : state.settings.fadeInSec,
+      speakTime: !!a.speakTime,
+      speakPrefix: a.speakPrefix || '',
+      autoStopMin: state.settings.autoStopMin,
+      alarmMode: resolvedAlarmMode(a),
+      hour24: Number(a.hour24) || 0,
+      minute: Number(a.minute) || 0,
+      days: Array.isArray(a.days) ? a.days : [],
+      enabled: !!a.enabled
+    }));
+    try { await native('syncAlarms', { alarmsJson: JSON.stringify(payload) }); } catch (e) {}
+  }
+  async function syncNativeSettings() {
+    const s = state.settings;
+    try {
+      await native('setGlobalSettings', {
+        mode: s.mode,
+        theme: s.theme,
+        fadeInSec: s.fadeInSec,
+        autoStopMin: s.autoStopMin,
+        snoozeMin: s.snoozeMin,
+        volumeKeyAction: s.volumeKeyAction
+      });
+    } catch (e) {}
+    await syncNativeAlarms();
+  }
+  async function pullFiredOneTime() {
+    try {
+      const res = await native('consumeFiredOneTimeIds');
+      const ids = res && Array.isArray(res.ids) ? res.ids : [];
+      if (!ids.length) return;
+      let changed = false;
+      state.alarms.forEach(a => {
+        if (ids.includes(a.id) && a.enabled) { a.enabled = false; changed = true; }
+      });
+      if (changed) { saveState(); renderAlarms(); updateClock(); }
+    } catch (e) {}
+  }
+
+  /* Toast & Confirm */
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+  function openConfirm(title, text, okLabel, cb) {
+    $('cfTitle').textContent = title;
+    $('cfText').textContent = text;
+    $('cfOkBtn').textContent = okLabel || 'Delete';
+    confirmCb = cb;
+    $('confirmModal').classList.add('open');
+  }
+  function closeConfirm() {
+    confirmCb = null;
+    $('confirmModal').classList.remove('open');
+  }
+
+  /* Time & Countdown */
+  const pad2 = n => String(n).padStart(2, '0');
+  function fmt12(h24, m) {
+    const h = h24 % 12 === 0 ? 12 : h24 % 12;
+    return { hh: pad2(h), mm: pad2(m), ap: h24 >= 12 ? 'PM' : 'AM' };
+  }
+  function nextTriggerMs(h24, m, days) {
+    const now = Date.now() + 1000;
+    const base = new Date();
+    base.setHours(h24, m, 0, 0);
+    if (!days || !days.length) {
+      if (base.getTime() <= now) base.setDate(base.getDate() + 1);
+      return base.getTime();
+    }
+    const set = new Set(days);
+    for (let i = 0; i <= 7; i++) {
+      const c = new Date(base.getTime());
+      c.setDate(c.getDate() + i);
+      if (c.getTime() > now && set.has(c.getDay())) return c.getTime();
+    }
+    return -1;
+  }
+  function fmtDiff(ms) {
+    const mins = Math.ceil((ms - Date.now()) / 60000);
+    if (mins <= 1) return 'in less than 1 min';
+    const d = Math.floor(mins / 1440);
+    const h = Math.floor((mins % 1440) / 60);
+    const m = mins % 60;
+    const parts = [];
+    if (d) parts.push(d + (d === 1 ? ' day' : ' days'));
+    if (h) parts.push(h + ' hr');
+    if (m && !d) parts.push(m + ' min');
+    return 'in ' + parts.join(' ');
+  }
+  function repeatLabel(days) {
+    if (!days || !days.length) return 'Once';
+    const s = [...days].sort((a,b) => a - b).join(',');
+    if (s === '0,1,2,3,4,5,6') return 'Every day';
+    if (s === '1,2,3,4,5') return 'Mon–Fri';
+    if (s === '0,6') return 'Weekends';
+    return [...days].sort((a,b) => a - b).map(d => DAY_NAMES[d]).join(', ');
+  }
+  function toneLabel(soundId) {
+    if (!soundId || soundId === 'none') return 'Voice Only';
+    if (soundId.startsWith('sys:')) {
+      const t = systemTones.find(x => x.id === soundId);
+      return t ? t.title : 'System Tone';
+    }
+    if (soundId.startsWith('mp3_')) {
+      const c = state.customAudios.find(x => x.id === soundId);
+      return c ? c.name : 'Custom Audio';
+    }
+    const map = { marimba:'sunrise', reflection:'crystal', twinbell:'classic', zen:'temple', guitar:'flute', digital:'radar' };
+    const k = map[soundId] || soundId;
+    const b = TONES.find(x => x.id === k);
+    return b ? b.name : 'Sunrise Chime';
+  }
+
+  /* Theme */
+  function applyTheme() {
+    const ceramic = state.settings.theme === 'ceramic';
+    document.documentElement.setAttribute('data-theme', ceramic ? 'ceramic' : 'dark');
+    $('topThemeBtn').innerHTML = ceramic
+      ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+      : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>';
+    document.querySelectorAll('[data-set-theme]').forEach(b => {
+      b.classList.toggle('active', b.dataset.setTheme === state.settings.theme);
+    });
+    const bg = ceramic ? '#F2EFE9' : '#0D0F12';
+    native('setSystemBars', { bgColor: bg, lightIcons: ceramic }).catch(() => {});
+  }
+
+  function renderTopMode() {
+    const m = state.settings.mode;
+    const btn = $('topModeBtn');
+    btn.className = 'mode-pill is-' + m;
+    const info = MODES.find(x => x.id === m) || MODES[0];
+    $('topModeTxt').textContent = info.label;
+  }
+
+  /* Live Clock */
+  function updateClock() {
+    const now = new Date();
+    const t = fmt12(now.getHours(), now.getMinutes());
+    $('liveHM').textContent = t.hh + ':' + t.mm;
+    $('liveSec').textContent = pad2(now.getSeconds());
+    $('liveAP').textContent = t.ap;
+    $('liveDate').textContent = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' });
+
+    let best = null;
+    let bestMs = Infinity;
+    state.alarms.forEach(a => {
+      if (!a.enabled) return;
+      const ms = nextTriggerMs(a.hour24, a.minute, a.days);
+      if (ms > 0 && ms < bestMs) { bestMs = ms; best = a; }
+    });
+    if (best) {
+      const bt = fmt12(best.hour24, best.minute);
+      $('nextTitle').textContent = `${bt.hh}:${bt.mm} ${bt.ap} · ${best.title || 'Alarm'}`;
+      $('nextIn').textContent = fmtDiff(bestMs);
+    } else {
+      $('nextTitle').textContent = 'No active alarm';
+      $('nextIn').textContent = 'All off';
+    }
+  }
+
+  /* Render Alarms */
+  function renderAlarms() {
+    const list = $('alarmList');
+    const sorted = [...state.alarms].sort((a,b) => (a.hour24 * 60 + a.minute) - (b.hour24 * 60 + b.minute));
+    $('alarmCount').textContent = sorted.length + (sorted.length === 1 ? ' alarm' : ' alarms');
+    if (!sorted.length) {
+      list.innerHTML = `<div class="card-3d empty-box">
+        <svg style="margin:0 auto;color:var(--muted)" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 1"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>
+        <h3>No alarms yet</h3>
+        <p>Tap + to create a talking alarm, or tap the mic to set one with your voice.</p>
+      </div>`;
+      return;
+    }
+    list.innerHTML = sorted.map(a => {
+      const t = fmt12(a.hour24, a.minute);
+      const ms = a.enabled ? nextTriggerMs(a.hour24, a.minute, a.days) : -1;
+      const inTxt = ms > 0 ? `<span class="alarm-in">${esc(fmtDiff(ms))}</span>` : '';
+      const hasDays = a.days && a.days.length > 0;
+      const dayHtml = hasDays
+        ? `<div class="day-dots">${DAY_SHORT.map((d,i) => `<span class="day-dot ${a.days.includes(i)?'on':''}">${d}</span>`).join('')}</div>`
+        : `<span class="day-text">Once</span>`;
+      const tags = [];
+      if (a.useVoiceClip && a.hasVoiceClip) tags.push('<span class="tag hot">My Voice</span>');
+      else tags.push(`<span class="tag">${esc(toneLabel(a.sound))}</span>`);
+      if (a.dismissMode && a.dismissMode !== 'slide') {
+        const dm = DISMISS.find(x => x.id === a.dismissMode);
+        if (dm) tags.push(`<span class="tag">${esc(dm.label)}</span>`);
+      }
+      if (a.alarmMode && a.alarmMode !== 'default' && a.alarmMode !== 'normal') {
+        tags.push(`<span class="tag hot">${esc(a.alarmMode)}</span>`);
+      }
+      const subMsg = (a.useVoiceClip && a.hasVoiceClip)
+        ? 'Personal recorded voice clip'
+        : (a.message || (a.speakTime ? 'Speaks current time' : ''));
+      return `<article class="card-3d alarm-card ${a.enabled ? '' : 'off'}" data-aid="${esc(a.id)}">
+        <div class="alarm-top">
+          <button class="alarm-click" data-action="edit" data-aid="${esc(a.id)}" type="button">
+            <div class="alarm-trow">
+              <span class="alarm-hm">${t.hh}:${t.mm}</span>
+              <span class="alarm-ap">${t.ap}</span>
+              ${inTxt}
+            </div>
+            <div class="alarm-title">${esc(a.title || 'Alarm')}</div>
+            ${subMsg ? `<div class="alarm-msg">${esc(subMsg)}</div>` : ''}
+          </button>
+          <button class="switch ${a.enabled ? 'on' : ''}" data-action="toggle" data-aid="${esc(a.id)}" type="button" aria-label="Toggle alarm"></button>
+        </div>
+        <div class="alarm-foot">
+          ${dayHtml}
+          <div class="badges">${tags.join('')}</div>
+        </div>
+      </article>`;
+    }).join('');
+  }
+
+  /* Preview Audio / TTS */
+  function stopPreview() {
+    playingKey = '';
+    if (webOscStop) { try { webOscStop(); } catch (e) {} webOscStop = null; }
+    if (window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+    native('stopPreview').catch(() => {});
+    updatePlayButtons();
+  }
+  function updatePlayButtons() {
+    document.querySelectorAll('[data-play-key]').forEach(b => {
+      const on = b.dataset.playKey === playingKey;
+      b.classList.toggle('btn-accent', on);
+      b.innerHTML = on
+        ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
+        : '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+    });
+    const stBtn = $('stPlayBtn');
+    if (stBtn) {
+      stBtn.innerHTML = playingKey === 'studio_tts'
+        ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Stop'
+        : '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Preview';
+    }
+    const edBtn = $('edTtsPreviewBtn');
+    if (edBtn) edBtn.textContent = playingKey === 'ed_tts' ? 'Stop voice' : 'Preview voice';
+    const rcBtn = $('recPlayBtn');
+    if (rcBtn) rcBtn.textContent = playingKey === 'rec_clip' ? 'Stop' : 'Play Clip';
+  }
+  function webBeepPreview() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((f, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.22);
+        g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + i * 0.22 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.22 + 0.45);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(ctx.currentTime + i * 0.22);
+        o.stop(ctx.currentTime + i * 0.22 + 0.48);
+      });
+      webOscStop = () => ctx.close();
+      setTimeout(() => { if (playingKey && !isNative()) stopPreview(); }, 1500);
+    } catch (e) {}
+  }
+  function playTone(key, soundId, voiceClipId) {
+    if (playingKey === key) { stopPreview(); return; }
+    stopPreview();
+    playingKey = key;
+    updatePlayButtons();
+    if (isNative()) {
+      native('previewTone', { soundId: soundId || '', voiceClipId: voiceClipId || '' }).catch(() => {});
+      setTimeout(() => { if (playingKey === key) { playingKey = ''; updatePlayButtons(); } }, 9000);
+    } else if (soundId && webAudioUrls[soundId]) {
+      const au = new Audio(webAudioUrls[soundId]);
+      au.play().catch(() => {});
+      au.onended = () => stopPreview();
+      webOscStop = () => { au.pause(); au.currentTime = 0; };
+    } else {
+      webBeepPreview();
+    }
+  }
+  function playTts(key, text, lang, rate, pitch) {
+    if (playingKey === key) { stopPreview(); return; }
+    const clean = String(text || '').trim();
+    if (!clean) { toast('Enter a message first'); return; }
+    stopPreview();
+    playingKey = key;
+    updatePlayButtons();
+    if (isNative()) {
+      native('previewTts', { text: clean, lang: lang || 'hi-IN', rate: rate || 0.95, pitch: pitch || 1.0 }).catch(() => {});
+      setTimeout(() => { if (playingKey === key) { playingKey = ''; updatePlayButtons(); } }, 10000);
+    } else if (window.speechSynthesis) {
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = lang || 'hi-IN'; u.rate = rate || 0.95; u.pitch = pitch || 1.0;
+      u.onend = u.onerror = () => { if (playingKey === key) { playingKey = ''; updatePlayButtons(); } };
+      window.speechSynthesis.speak(u);
+    } else {
+      toast('Voice preview available in Android app');
+      stopPreview();
+    }
+  }
+
+  /* Render Studio */
+  function renderStudio() {
+    $('stLangSeg').innerHTML = LANGS.map(l =>
+      `<button class="seg-btn ${l.code === studioLang ? 'active' : ''}" data-st-lang="${l.code}" type="button">${l.label}</button>`
+    ).join('');
+    $('stSpeakTimeBtn').textContent = 'Speak time: ' + (studioSpeakTime ? 'On' : 'Off');
+    $('stSpeakTimeBtn').classList.toggle('active', studioSpeakTime);
+    if (!$('stMsg').value.trim()) $('stMsg').value = langInfo(studioLang).sample;
+
+    const allPresets = [...state.customPresets, ...BUILTIN_PRESETS];
+    $('presetList').innerHTML = allPresets.map(p => {
+      const text = typeof p.msg === 'string' ? p.msg : (p.msg[studioLang] || p.msg['hi-IN']);
+      const isCustom = !BUILTIN_PRESETS.some(b => b.id === p.id);
+      const t = fmt12(p.hour24 ?? 7, p.minute ?? 0);
+      return `<div class="row-item">
+        <div class="row-left">
+          <button class="btn-3d btn-icon" data-play-key="pr_${esc(p.id)}" data-pr-play="${esc(p.id)}" type="button" aria-label="Play preset"></button>
+          <div class="row-txt">
+            <div class="row-title">${esc(p.title)}</div>
+            <div class="row-sub">${t.hh}:${t.mm} ${t.ap} · ${esc(text)}</div>
+          </div>
+        </div>
+        <div class="gap-8">
+          <button class="btn-3d btn-sm btn-accent" data-pr-use="${esc(p.id)}" type="button">Use</button>
+          ${isCustom ? `<button class="btn-3d btn-sm" data-pr-del="${esc(p.id)}" type="button" aria-label="Delete">×</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+
+    const clips = state.alarms.filter(a => a.hasVoiceClip);
+    $('voiceClipList').innerHTML = clips.length ? clips.map(a => {
+      const t = fmt12(a.hour24, a.minute);
+      return `<div class="row-item">
+        <div class="row-left">
+          <button class="btn-3d btn-icon" data-play-key="vc_${esc(a.id)}" data-vc-play="${esc(a.id)}" type="button" aria-label="Play clip"></button>
+          <div class="row-txt">
+            <div class="row-title">${esc(a.title || 'Voice Alarm')}</div>
+            <div class="row-sub">${t.hh}:${t.mm} ${t.ap} · ${a.useVoiceClip ? 'Active on alarm' : 'Saved'}</div>
+          </div>
+        </div>
+        <div class="gap-8">
+          <button class="btn-3d btn-sm" data-action="edit" data-aid="${esc(a.id)}" type="button">Edit</button>
+          <button class="btn-3d btn-sm" data-vc-del="${esc(a.id)}" type="button" aria-label="Delete">×</button>
+        </div>
+      </div>`;
+    }).join('') : `<div class="row-item"><div class="row-sub">No recorded voice clips yet. Tap Record Alarm to create one.</div></div>`;
+
+    $('customAudioList').innerHTML = state.customAudios.length ? state.customAudios.map(c =>
+      `<div class="row-item">
+        <div class="row-left">
+          <button class="btn-3d btn-icon" data-play-key="ca_${esc(c.id)}" data-ca-play="${esc(c.id)}" type="button" aria-label="Play audio"></button>
+          <div class="row-txt">
+            <div class="row-title">${esc(c.name)}</div>
+            <div class="row-sub">${(c.ext || 'mp3').toUpperCase()}</div>
+          </div>
+        </div>
+        <button class="btn-3d btn-sm" data-ca-del="${esc(c.id)}" type="button">Delete</button>
+      </div>`
+    ).join('') : `<div class="row-item"><div class="row-sub">No custom MP3 added yet. Import any song or tone from your phone.</div></div>`;
+
+    updatePlayButtons();
+  }
+
+  /* Render Settings & Permissions */
+  function renderSettings() {
+    const s = state.settings;
+    applyTheme();
+    $('setModeSeg').innerHTML = MODES.map(m =>
+      `<button class="seg-btn ${s.mode === m.id ? 'active' : ''}" data-set-mode="${m.id}" type="button">${m.label}</button>`
+    ).join('');
+    $('setLangSeg').innerHTML = LANGS.map(l =>
+      `<button class="seg-btn ${s.defaultLang === l.code ? 'active' : ''}" data-set-lang="${l.code}" type="button">${l.label}</button>`
+    ).join('');
+    $('setSnoozeChips').innerHTML = [1, 3, 5, 10, 15, 30].map(v =>
+      `<button class="chip ${s.snoozeMin === v ? 'active' : ''}" data-set-snooze="${v}" type="button">${v} min</button>`
+    ).join('');
+    $('setFadeChips').innerHTML = [0, 4, 8, 15, 30].map(v =>
+      `<button class="chip ${s.fadeInSec === v ? 'active' : ''}" data-set-fade="${v}" type="button">${v === 0 ? 'Off' : v + ' sec'}</button>`
+    ).join('');
+    $('setAutoStopChips').innerHTML = [1, 5, 10, 15, 30].map(v =>
+      `<button class="chip ${s.autoStopMin === v ? 'active' : ''}" data-set-auto="${v}" type="button">${v} min</button>`
+    ).join('');
+    $('setVolKeySeg').innerHTML = [
+      { id: 'snooze', label: 'Snooze' },
+      { id: 'stop', label: 'Stop' },
+      { id: 'none', label: 'Ignore' }
+    ].map(v =>
+      `<button class="seg-btn ${s.volumeKeyAction === v.id ? 'active' : ''}" data-set-vol="${v.id}" type="button">${v.label}</button>`
+    ).join('');
+    renderPerms();
+  }
+
+  async function refreshPerms() {
+    if (!isNative()) return;
+    try {
+      const res = await native('checkPermissions');
+      if (res) perms = Object.assign(perms, res);
+    } catch (e) {}
+    renderPerms();
+  }
+
+  function renderPerms() {
+    const items = [
+      { key: 'notifications', type: 'notifications', title: 'Notifications', sub: 'Required to show active alarms' },
+      { key: 'exactAlarm', type: 'exactAlarm', title: 'Exact Alarms', sub: 'Ring at the exact minute' },
+      { key: 'fullScreenIntent', type: 'fullScreen', title: 'Lock Screen Display', sub: 'Show alarm over locked phone' },
+      { key: 'batteryUnrestricted', type: 'battery', title: 'Battery Unrestricted', sub: 'Prevent background stops' },
+      { key: 'microphone', type: 'runtime', title: 'Microphone', sub: 'For voice recording & commands' }
+    ];
+    const missingCritical = isNative() && (!perms.notifications || !perms.exactAlarm || !perms.fullScreenIntent);
+    $('permBanner').classList.toggle('show', missingCritical);
+
+    let html = items.map(it => {
+      const ok = !!perms[it.key];
+      return `<div class="row-item">
+        <div class="row-left">
+          <div class="row-ic ${ok ? 'ok' : 'warn'}">
+            ${ok
+              ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>'
+              : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 9v4m0 4h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>'}
+          </div>
+          <div class="row-txt">
+            <div class="row-title">${it.title}</div>
+            <div class="row-sub">${it.sub}</div>
+          </div>
+        </div>
+        ${ok
+          ? '<span class="tag" style="color:var(--ok);border-color:var(--ok)">Ready</span>'
+          : `<button class="btn-3d btn-sm btn-accent" data-perm="${it.type}" type="button">Allow</button>`}
+      </div>`;
+    }).join('');
+
+    html += `<button class="row-item tap w-full" data-perm="tts" type="button">
+      <div class="row-left">
+        <div class="row-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></div>
+        <div class="row-txt">
+          <div class="row-title">Offline Voice Data</div>
+          <div class="row-sub">Download Hindi or Gujarati TTS voices</div>
+        </div>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+    </button>`;
+    $('permList').innerHTML = html;
+  }
+
+  /* Alarm Editor */
+  function openEditor(existingId, prefill) {
+    stopPreview();
+    const s = state.settings;
+    const orig = existingId ? state.alarms.find(a => a.id === existingId) : null;
+    if (orig) {
+      draft = Object.assign({}, orig, { days: [...(orig.days || [])], isNew: false });
+    } else {
+      const d = new Date(Date.now() + 60 * 60000);
+      const lang = (prefill && prefill.lang) || s.defaultLang;
+      draft = Object.assign({
+        id: uid('alm'),
+        title: '',
+        message: '',
+        lang,
+        hour24: d.getHours(),
+        minute: d.getMinutes(),
+        days: [],
+        enabled: true,
+        sound: 'sunrise',
+        useVoiceClip: false,
+        hasVoiceClip: false,
+        rate: 0.95,
+        pitch: 1.0,
+        snoozeMin: s.snoozeMin,
+        dismissMode: 'slide',
+        vibratePattern: 'heartbeat',
+        fadeInSec: s.fadeInSec,
+        speakTime: true,
+        speakPrefix: langInfo(lang).prefix,
+        alarmMode: 'default',
+        isNew: true
+      }, prefill || {});
+      if (prefill && prefill.days) draft.days = [...prefill.days];
+    }
+    lastLangPrefix = langInfo(draft.lang).prefix;
+    $('edHeading').textContent = draft.isNew ? 'New Alarm' : 'Edit Alarm';
+    $('edDelBtn').classList.toggle('hidden', draft.isNew);
+    $('edTitle').value = draft.title || '';
+    $('edMsg').value = draft.message || '';
+    $('edPrefix').value = draft.speakPrefix || '';
+    $('edRate').value = draft.rate;
+    $('edPitch').value = draft.pitch;
+    $('edRateVal').textContent = Number(draft.rate).toFixed(2) + 'x';
+    $('edPitchVal').textContent = Number(draft.pitch).toFixed(2);
+    renderEditorControls();
+    $('edBody').scrollTop = 0;
+    $('editorSheet').classList.add('open');
+    $('editorSheet').setAttribute('aria-hidden', 'false');
+    if (prefill && prefill.useVoiceClip) {
+      setTimeout(() => $('recBox').scrollIntoView({ behavior: 'smooth', block: 'center' }), 260);
+    }
+  }
+
+  async function closeEditor(saved) {
+    stopPreview();
+    if (isRecording) await stopRec(false);
+    if (!saved && draft && draft.isNew && draft.hasVoiceClip) {
+      native('deleteVoiceClip', { id: draft.id }).catch(() => {});
+    }
+    draft = null;
+    $('editorSheet').classList.remove('open');
+    $('editorSheet').setAttribute('aria-hidden', 'true');
+  }
+
+  function renderPicker() {
+    if (!draft) return;
+    const t = fmt12(draft.hour24, draft.minute);
+    $('pkHour').textContent = t.hh;
+    $('pkMin').textContent = t.mm;
+    $('pkAM').classList.toggle('btn-accent', t.ap === 'AM');
+    $('pkPM').classList.toggle('btn-accent', t.ap === 'PM');
+    const ms = nextTriggerMs(draft.hour24, draft.minute, draft.days);
+    $('pkCountdown').textContent = 'Rings ' + fmtDiff(ms);
+  }
+
+  function renderEditorControls() {
+    if (!draft) return;
+    renderPicker();
+    $('edRepeatLbl').textContent = repeatLabel(draft.days);
+    $('edDaysGrid').innerHTML = DAY_SHORT.map((d,i) =>
+      `<button class="day-btn ${draft.days.includes(i) ? 'active' : ''}" data-day="${i}" type="button">${d}</button>`
+    ).join('');
+    const ds = [...draft.days].sort((a,b) => a - b).join(',');
+    document.querySelectorAll('[data-dp]').forEach(b => {
+      const k = b.dataset.dp;
+      const match = (k === 'once' && !ds) || (k === 'week' && ds === '1,2,3,4,5') || (k === 'end' && ds === '0,6') || (k === 'all' && ds === '0,1,2,3,4,5,6');
+      b.classList.toggle('active', match);
+    });
+
+    document.querySelectorAll('#edSourceSeg .seg-btn').forEach(b => {
+      b.classList.toggle('active', (b.dataset.src === 'clip') === !!draft.useVoiceClip);
+    });
+    $('edTtsWrap').classList.toggle('hidden', !!draft.useVoiceClip);
+    $('edClipWrap').classList.toggle('hidden', !draft.useVoiceClip);
+
+    $('edLangSeg').innerHTML = LANGS.map(l =>
+      `<button class="seg-btn ${draft.lang === l.code ? 'active' : ''}" data-ed-lang="${l.code}" type="button">${l.label}</button>`
+    ).join('');
+    $('edSpeakTimeSw').classList.toggle('on', !!draft.speakTime);
+    $('edPrefixWrap').classList.toggle('hidden', !draft.speakTime);
+    $('edToneName').textContent = toneLabel(draft.sound);
+
+    $('edDismissGrid').innerHTML = DISMISS.map(d =>
+      `<button class="d-card ${draft.dismissMode === d.id ? 'active' : ''}" data-ed-dis="${d.id}" type="button">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d.svg}</svg>
+        <span>${d.label}</span>
+      </button>`
+    ).join('');
+
+    $('edSnoozeChips').innerHTML = [1, 3, 5, 10, 15, 30].map(v =>
+      `<button class="chip ${draft.snoozeMin === v ? 'active' : ''}" data-ed-snz="${v}" type="button">${v}m</button>`
+    ).join('');
+    $('edVibChips').innerHTML = VIBES.map(v =>
+      `<button class="chip ${draft.vibratePattern === v.id ? 'active' : ''}" data-ed-vib="${v.id}" type="button">${v.label}</button>`
+    ).join('');
+    $('edFadeChips').innerHTML = [0, 4, 8, 15, 30].map(v =>
+      `<button class="chip ${draft.fadeInSec === v ? 'active' : ''}" data-ed-fade="${v}" type="button">${v === 0 ? 'Off' : v + 's'}</button>`
+    ).join('');
+    const mOpts = [{ id: 'default', label: 'Default' }, ...MODES];
+    $('edModeChips').innerHTML = mOpts.map(m =>
+      `<button class="chip ${(draft.alarmMode || 'default') === m.id ? 'active' : ''}" data-ed-mode="${m.id}" type="button">${m.label}</button>`
+    ).join('');
+
+    renderRecUI();
+  }
+
+  function renderRecUI() {
+    if (!draft) return;
+    $('recBtn').classList.toggle('live', isRecording);
+    $('recWave').classList.toggle('live', isRecording);
+    $('recIcon').innerHTML = isRecording
+      ? '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>'
+      : '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 19v3"/>';
+    if (!isRecording) {
+      $('recTimer').textContent = draft.hasVoiceClip ? 'Saved' : '00:00';
+      $('recStatus').textContent = draft.hasVoiceClip ? 'Tap mic to replace clip' : 'Tap to record (max 30 sec)';
+    }
+    $('recActions').classList.toggle('hidden', isRecording || !draft.hasVoiceClip);
+    updatePlayButtons();
+  }
+
+  async function startRec() {
+    if (!draft) return;
+    if (!isNative()) { toast('Voice recording works in the Android app'); return; }
+    stopPreview();
+    try {
+      await native('startRecording', { id: draft.id });
+      isRecording = true;
+      recStartMs = Date.now();
+      haptic('medium');
+      $('recStatus').textContent = 'Recording... tap to stop';
+      renderRecUI();
+      clearInterval(recInterval);
+      recInterval = setInterval(() => {
+        const sec = Math.floor((Date.now() - recStartMs) / 1000);
+        $('recTimer').textContent = '00:' + pad2(Math.min(30, sec));
+        if (Date.now() - recStartMs >= 29500) stopRec(true);
+      }, 200);
+    } catch (e) {
+      const msg = String((e && e.message) || e || '');
+      if (msg.includes('MIC')) {
+        native('requestRuntimePermissions').catch(() => {});
+        toast('Allow microphone permission, then tap again');
+      } else {
+        toast('Could not start recording');
+      }
+    }
+  }
+
+  async function stopRec(save) {
+    clearInterval(recInterval);
+    recInterval = null;
+    isRecording = false;
+    let saved = false;
+    try {
+      const res = await native('stopRecording', { save: !!save });
+      saved = !!(res && res.saved);
+    } catch (e) {}
+    if (draft) {
+      if (save && saved) {
+        draft.hasVoiceClip = true;
+        if (!draft.isNew) {
+          const orig = state.alarms.find(a => a.id === draft.id);
+          if (orig) { orig.hasVoiceClip = true; saveState(); }
+        }
+        toast('Voice clip saved');
+      } else if (save) {
+        toast('Recording too short');
+      }
+      renderRecUI();
+    }
+  }
+
+  async function saveDraft() {
+    if (!draft) return;
+    if (isRecording) await stopRec(true);
+    draft.title = $('edTitle').value.trim() || (draft.useVoiceClip ? 'Voice Alarm' : 'Alarm');
+    draft.message = $('edMsg').value.trim();
+    draft.speakPrefix = $('edPrefix').value.trim();
+    draft.rate = Number($('edRate').value) || 0.95;
+    draft.pitch = Number($('edPitch').value) || 1.0;
+    draft.enabled = true;
+
+    if (draft.useVoiceClip && !draft.hasVoiceClip) {
+      toast('Record a voice clip first, or switch to Voice Message');
+      return;
+    }
+
+    const clean = Object.assign({}, draft);
+    delete clean.isNew;
+
+    if (draft.isNew) state.alarms.push(clean);
+    else {
+      const idx = state.alarms.findIndex(a => a.id === clean.id);
+      if (idx >= 0) state.alarms[idx] = clean;
+      else state.alarms.push(clean);
+    }
+    saveState();
+    await syncNativeAlarms();
+    haptic('medium');
+    const ms = nextTriggerMs(clean.hour24, clean.minute, clean.days);
+    await closeEditor(true);
+    renderAlarms();
+    renderStudio();
+    updateClock();
+    toast('Alarm set ' + fmtDiff(ms));
+  }
+
+  /* Sound Picker */
+  async function openSoundPicker() {
+    stopPreview();
+    if (isNative() && !systemTones.length) {
+      try {
+        const res = await native('getSystemTones');
+        if (res && Array.isArray(res.tones)) systemTones = res.tones;
+      } catch (e) {}
+    }
+    renderSoundList();
+    $('soundSheet').classList.add('open');
+    $('soundSheet').setAttribute('aria-hidden', 'false');
+  }
+  function closeSoundPicker() {
+    stopPreview();
+    $('soundSheet').classList.remove('open');
+    $('soundSheet').setAttribute('aria-hidden', 'true');
+  }
+  function renderSoundList() {
+    if (!draft) return;
+    const cur = draft.sound || 'sunrise';
+    const row = (id, name, tag, noPlay) => `<div class="tone-item ${cur === id ? 'active' : ''}">
+      ${noPlay
+        ? '<div class="row-ic" style="width:40px;height:40px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m2 2 20 20M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V5a3 3 0 0 0-5.94-.6"/></svg></div>'
+        : `<button class="btn-3d btn-icon" data-play-key="sp_${esc(id)}" data-sp-play="${esc(id)}" type="button" aria-label="Preview"></button>`}
+      <button class="tone-main" data-sp-pick="${esc(id)}" type="button">
+        <div class="row-title">${esc(name)}</div>
+        <div class="row-sub">${esc(tag)}</div>
+      </button>
+      ${cur === id ? '<svg style="color:var(--accent)" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>' : ''}
+    </div>`;
+
+    let html = '<div class="sec-head" style="margin-top:0"><span class="sec-title">Studio Tones</span></div>';
+    html += TONES.map(t => row(t.id, t.name, t.tag, false)).join('');
+    html += row('none', 'Voice Only', 'No background tone', true);
+
+    if (state.customAudios.length) {
+      html += '<div class="sec-head"><span class="sec-title">Custom Audio</span></div>';
+      html += state.customAudios.map(c => row(c.id, c.name, (c.ext || 'mp3').toUpperCase(), false)).join('');
+    }
+    if (systemTones.length) {
+      html += '<div class="sec-head"><span class="sec-title">Phone Alarm Tones</span></div>';
+      html += systemTones.map(t => row(t.id, t.title, 'System tone', false)).join('');
+    }
+    $('soundList').innerHTML = html;
+    updatePlayButtons();
+  }
+
+  /* Custom MP3 Import */
+  function triggerImport() {
+    $('audioFileInput').value = '';
+    $('audioFileInput').click();
+  }
+  $('audioFileInput').addEventListener('change', async ev => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    if (file.size > 12 * 1024 * 1024) {
+      toast('Please choose an audio file under 12 MB');
+      return;
+    }
+    toast('Importing audio...');
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = String(reader.result || '');
+        const b64 = res.includes(',') ? res.slice(res.indexOf(',') + 1) : res;
+        const ext = (file.name.split('.').pop() || 'mp3').replace(/[^a-z0-9]/gi, '').toLowerCase() || 'mp3';
+        const id = uid('mp3');
+        const name = file.name.replace(/\.[^.]+$/, '').slice(0, 48) || 'Custom Tone';
+        if (isNative()) {
+          await native('saveCustomAudio', { id, audioBase64: b64, ext });
+        } else {
+          webAudioUrls[id] = URL.createObjectURL(file);
+        }
+        state.customAudios.unshift({ id, name, ext });
+        saveState();
+        renderStudio();
+        if (draft && $('soundSheet').classList.contains('open')) {
+          draft.sound = id;
+          $('edToneName').textContent = name;
+          renderSoundList();
+        }
+        toast('Added: ' + name);
+      } catch (e) {
+        toast('Import failed');
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  /* Voice Command Dictation & Parser */
+  function toAsciiDigits(str) {
+    return str
+      .replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x0966))
+      .replace(/[૦-૯]/g, d => String(d.charCodeAt(0) - 0x0AE6));
+  }
+  function parseVoiceAlarm(raw) {
+    const clean = toAsciiDigits(String(raw || '').trim());
+    const lo = clean.toLowerCase();
+    const now = new Date();
+    let h24 = null, min = 0;
+
+    // Relative time: "15 minute baad", "in 10 min", "20 minit pachi"
+    const rel = lo.match(/(?:in\s+)?(\d{1,3})\s*(?:min(?:ute)?s?|मिनट|મિનિટ)\s*(?:baad|bad|mein|me|pachi|later)?/i)
+      || lo.match(/(\d{1,3})\s*(?:min(?:ute)?s?)\s*(?:baad|pachi)/i);
+    if (rel && /(^in\s|baad|bad|pachi|later|mein|me)/i.test(lo)) {
+      const t = new Date(now.getTime() + parseInt(rel[1], 10) * 60000);
+      return { hour24: t.getHours(), minute: t.getMinutes(), message: clean };
+    }
+
+    const isMorning = /(subah|savere|savare|morning|am\b|a\.m\.|सुबह|સવારે)/i.test(lo);
+    const isAfternoon = /(dopahar|bapore|afternoon|दोपहर|બપોરે)/i.test(lo);
+    const isEvening = /(shaam|sham|sanje|evening|शाम|સાંજે)/i.test(lo);
+    const isNight = /(raat|ratre|night|रात|રાત્રે)/i.test(lo);
+    const isPM = /(pm\b|p\.m\.)/i.test(lo);
+
+    let m = lo.match(/\b(\d{1,2})[:.](\d{1,2})\b/);
+    if (m) {
+      h24 = parseInt(m[1], 10); min = parseInt(m[2], 10);
+    } else if ((m = lo.match(/(?:saade|sade|sadha|साढ़े|સાડા)\s*(\d{1,2})/i))) {
+      h24 = parseInt(m[1], 10); min = 30;
+    } else if ((m = lo.match(/(?:sava|सवा|સવા)\s*(\d{1,2})/i))) {
+      h24 = parseInt(m[1], 10); min = 15;
+    } else if ((m = lo.match(/(?:paune|pone|पौने|પોણા)\s*(\d{1,2})/i))) {
+      h24 = parseInt(m[1], 10) - 1; if (h24 <= 0) h24 = 12; min = 45;
+    } else if ((m = lo.match(/\b(\d{1,2})\s*(?:baje|bajkar|vage|vagye|o'?clock|am|pm|बजे|વાગ્યે)/i))) {
+      h24 = parseInt(m[1], 10);
+      const mm = lo.match(/bajkar\s*(\d{1,2})/i);
+      if (mm) min = parseInt(mm[1], 10);
+    } else if ((m = lo.match(/\b(\d{1,2})\b/))) {
+      const n = parseInt(m[1], 10);
+      if (n >= 1 && n <= 23) h24 = n;
+    }
+
+    if (h24 === null || h24 > 23 || min > 59) {
+      const t = new Date(now.getTime() + 60 * 60000);
+      return { hour24: t.getHours(), minute: t.getMinutes(), message: clean };
+    }
+    if (h24 <= 12) {
+      if (isPM || isEvening || (isAfternoon && h24 < 12) || (isNight && h24 >= 7 && h24 < 12)) {
+        if (h24 < 12) h24 += 12;
+      } else if (isMorning || (isNight && h24 === 12)) {
+        if (h24 === 12) h24 = 0;
+      }
+    }
+    return { hour24: h24, minute: min, message: clean };
+  }
+
+  async function dictate(lang, promptTxt, onText) {
+    if (!isNative()) { toast('Voice input works in the Android app'); return; }
+    stopPreview();
+    try {
+      const res = await native('listenSpeech', { lang: lang || 'hi-IN', prompt: promptTxt || 'Speak now...' });
+      if (res && res.text && res.text.trim()) onText(res.text.trim());
+    } catch (e) {
+      if (!String((e && e.message) || e).includes('Cancel')) {
+        toast('Speech recognition unavailable');
+      }
+    }
+  }
+
+  /* Test Alarm */
+  function fireTestAlarm(cfg) {
+    stopPreview();
+    if (!isNative()) { toast('Full-screen test works in the Android app'); return; }
+    native('testAlarmNow', Object.assign({
+      id: 'test_alarm',
+      title: 'Test Alarm',
+      message: langInfo(state.settings.defaultLang).sample,
+      lang: state.settings.defaultLang,
+      sound: 'sunrise',
+      useVoiceClip: false,
+      rate: 0.95,
+      pitch: 1.0,
+      snoozeMin: state.settings.snoozeMin,
+      dismissMode: 'slide',
+      vibratePattern: 'heartbeat',
+      fadeInSec: Math.min(state.settings.fadeInSec, 4),
+      speakTime: true,
+      speakPrefix: langInfo(state.settings.defaultLang).prefix,
+      alarmMode: state.settings.mode
+    }, cfg || {})).catch(() => toast('Could not launch test alarm'));
+  }
+
+  /* Time Picker Step & Swipe */
+  function stepTime(unit, dir) {
+    if (!draft) return;
+    if (unit === 'h') draft.hour24 = (draft.hour24 + dir + 24) % 24;
+    else draft.minute = (draft.minute + dir + 60) % 60;
+    haptic('tick');
+    renderPicker();
+  }
+  function bindHoldStep(btn) {
+    let t1 = null, t2 = null, moved = false;
+    const go = () => stepTime(btn.dataset.step, Number(btn.dataset.dir));
+    const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; };
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      moved = false;
+      go();
+      t1 = setTimeout(() => { t2 = setInterval(go, 85); }, 360);
+    });
+    btn.addEventListener('pointerup', stop);
+    btn.addEventListener('pointercancel', stop);
+    btn.addEventListener('pointerleave', stop);
+  }
+  function bindDrumSwipe(el, unit) {
+    let lastY = 0;
+    el.addEventListener('touchstart', e => { lastY = e.touches[0].clientY; }, { passive: true });
+    el.addEventListener('touchmove', e => {
+      e.preventDefault();
+      const y = e.touches[0].clientY;
+      const diff = lastY - y;
+      if (Math.abs(diff) >= 22) {
+        const steps = Math.trunc(diff / 22);
+        stepTime(unit, steps);
+        lastY -= steps * 22;
+      }
+    }, { passive: false });
+  }
+  document.querySelectorAll('.drum-step').forEach(bindHoldStep);
+  bindDrumSwipe($('pkHour'), 'h');
+  bindDrumSwipe($('pkMin'), 'm');
+
+  /* Tabs */
+  function switchTab(name) {
+    if (activeTab === name) return;
+    stopPreview();
+    activeTab = name;
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+    document.querySelectorAll('.bnav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    $('fabDock').classList.toggle('hide', name !== 'alarms');
+    $('mainScroll').scrollTop = 0;
+    haptic('light');
+    if (name === 'studio') renderStudio();
+    if (name === 'settings') { renderSettings(); refreshPerms(); }
+  }
+
+  /* Event Wiring */
+  document.querySelectorAll('.bnav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+  $('topThemeBtn').addEventListener('click', () => {
+    state.settings.theme = state.settings.theme === 'dark' ? 'ceramic' : 'dark';
+    saveState(); applyTheme(); syncNativeSettings(); haptic('light');
+  });
+  $('topModeBtn').addEventListener('click', () => {
+    const idx = MODES.findIndex(m => m.id === state.settings.mode);
+    state.settings.mode = MODES[(idx + 1) % MODES.length].id;
+    saveState(); renderTopMode(); renderAlarms(); renderSettings(); syncNativeSettings(); haptic('light');
+    toast('Mode: ' + MODES[(idx + 1) % MODES.length].label);
+  });
+  $('permBannerBtn').addEventListener('click', () => {
+    switchTab('settings');
+    setTimeout(() => $('permSection').scrollIntoView({ behavior: 'smooth' }), 120);
+  });
+
+  $('fabAddBtn').addEventListener('click', () => { haptic('light'); openEditor(null); });
+  $('fabMicBtn').addEventListener('click', () => {
+    haptic('light');
+    dictate(state.settings.defaultLang, 'e.g. Subah 7 baje dawai leni hai', text => {
+      const parsed = parseVoiceAlarm(text);
+      openEditor(null, {
+        hour24: parsed.hour24,
+        minute: parsed.minute,
+        title: parsed.message.slice(0, 32),
+        message: parsed.message,
+        lang: state.settings.defaultLang
+      });
+    });
+  });
+
+  /* Alarm list & clip edit delegation */
+  document.addEventListener('click', async ev => {
+    const t = ev.target.closest('button');
+    if (!t) return;
+
+    if (t.dataset.action === 'toggle') {
+      const a = state.alarms.find(x => x.id === t.dataset.aid);
+      if (!a) return;
+      a.enabled = !a.enabled;
+      saveState(); await syncNativeAlarms();
+      haptic('medium'); renderAlarms(); updateClock();
+      if (a.enabled) toast('Rings ' + fmtDiff(nextTriggerMs(a.hour24, a.minute, a.days)));
+      return;
+    }
+    if (t.dataset.action === 'edit') {
+      haptic('light'); openEditor(t.dataset.aid); return;
+    }
+
+    // Studio
+    if (t.dataset.stLang) {
+      const prevSample = langInfo(studioLang).sample;
+      studioLang = t.dataset.stLang;
+      if (!$('stMsg').value.trim() || $('stMsg').value.trim() === prevSample) {
+        $('stMsg').value = langInfo(studioLang).sample;
+      }
+      renderStudio(); haptic('light'); return;
+    }
+    if (t.dataset.prPlay) {
+      const p = [...state.customPresets, ...BUILTIN_PRESETS].find(x => x.id === t.dataset.prPlay);
+      if (p) {
+        const txt = typeof p.msg === 'string' ? p.msg : (p.msg[studioLang] || p.msg['hi-IN']);
+        playTts('pr_' + p.id, txt, studioLang, Number($('stRate').value), Number($('stPitch').value));
+      }
+      return;
+    }
+    if (t.dataset.prUse) {
+      const p = [...state.customPresets, ...BUILTIN_PRESETS].find(x => x.id === t.dataset.prUse);
+      if (p) {
+        const txt = typeof p.msg === 'string' ? p.msg : (p.msg[studioLang] || p.msg['hi-IN']);
+        openEditor(null, { title: p.title, message: txt, lang: studioLang, hour24: p.hour24 ?? 7, minute: p.minute ?? 0, days: p.days || [] });
+      }
+      return;
+    }
+    if (t.dataset.prDel) {
+      state.customPresets = state.customPresets.filter(x => x.id !== t.dataset.prDel);
+      saveState(); renderStudio(); toast('Preset deleted'); return;
+    }
+    if (t.dataset.vcPlay) { playTone('vc_' + t.dataset.vcPlay, '', t.dataset.vcPlay); return; }
+    if (t.dataset.vcDel) {
+      const id = t.dataset.vcDel;
+      openConfirm('Delete Voice Clip', 'Remove this recorded voice clip from its alarm?', 'Delete', async () => {
+        await native('deleteVoiceClip', { id }).catch(() => {});
+        const a = state.alarms.find(x => x.id === id);
+        if (a) { a.hasVoiceClip = false; a.useVoiceClip = false; }
+        saveState(); await syncNativeAlarms(); renderAlarms(); renderStudio(); toast('Voice clip deleted');
+      });
+      return;
+    }
+    if (t.dataset.caPlay) { playTone('ca_' + t.dataset.caPlay, t.dataset.caPlay, ''); return; }
+    if (t.dataset.caDel) {
+      const id = t.dataset.caDel;
+      openConfirm('Delete Custom Audio', 'Any alarm using this tone will switch back to Sunrise Chime.', 'Delete', async () => {
+        await native('deleteCustomAudio', { id }).catch(() => {});
+        state.customAudios = state.customAudios.filter(x => x.id !== id);
+        state.alarms.forEach(a => { if (a.sound === id) a.sound = 'sunrise'; });
+        saveState(); await syncNativeAlarms(); renderAlarms(); renderStudio(); toast('Audio removed');
+      });
+      return;
+    }
+
+    // Editor controls
+    if (draft) {
+      if (t.dataset.nudge) {
+        const mins = Number(t.dataset.nudge);
+        const total = (draft.hour24 * 60 + draft.minute + mins) % 1440;
+        draft.hour24 = Math.floor(total / 60); draft.minute = total % 60;
+        haptic('light'); renderPicker(); return;
+      }
+      if (t.dataset.day !== undefined) {
+        const d = Number(t.dataset.day);
+        if (draft.days.includes(d)) draft.days = draft.days.filter(x => x !== d);
+        else draft.days.push(d);
+        haptic('light'); renderEditorControls(); return;
+      }
+      if (t.dataset.dp) {
+        const map = { once: [], week: [1,2,3,4,5], end: [0,6], all: [0,1,2,3,4,5,6] };
+        draft.days = [...map[t.dataset.dp]];
+        haptic('light'); renderEditorControls(); return;
+      }
+      if (t.dataset.src) {
+        if (isRecording) await stopRec(false);
+        stopPreview();
+        draft.useVoiceClip = t.dataset.src === 'clip';
+        haptic('light'); renderEditorControls(); return;
+      }
+      if (t.dataset.edLang) {
+        const curPref = $('edPrefix').value.trim();
+        draft.lang = t.dataset.edLang;
+        if (!curPref || curPref === lastLangPrefix) {
+          draft.speakPrefix = langInfo(draft.lang).prefix;
+          $('edPrefix').value = draft.speakPrefix;
+        }
+        lastLangPrefix = langInfo(draft.lang).prefix;
+        haptic('light'); renderEditorControls(); return;
+      }
+      if (t.dataset.edDis) { draft.dismissMode = t.dataset.edDis; haptic('light'); renderEditorControls(); return; }
+      if (t.dataset.edSnz) { draft.snoozeMin = Number(t.dataset.edSnz); haptic('light'); renderEditorControls(); return; }
+      if (t.dataset.edVib) { draft.vibratePattern = t.dataset.edVib; haptic('light'); renderEditorControls(); return; }
+      if (t.dataset.edFade !== undefined) { draft.fadeInSec = Number(t.dataset.edFade); haptic('light'); renderEditorControls(); return; }
+      if (t.dataset.edMode) { draft.alarmMode = t.dataset.edMode; haptic('light'); renderEditorControls(); return; }
+      if (t.dataset.spPlay) { playTone('sp_' + t.dataset.spPlay, t.dataset.spPlay, ''); return; }
+      if (t.dataset.spPick) {
+        draft.sound = t.dataset.spPick;
+        $('edToneName').textContent = toneLabel(draft.sound);
+        haptic('light');
+        closeSoundPicker();
+        return;
+      }
+    }
+
+    // Settings
+    if (t.dataset.setTheme) { state.settings.theme = t.dataset.setTheme; saveState(); applyTheme(); syncNativeSettings(); haptic('light'); return; }
+    if (t.dataset.setMode) { state.settings.mode = t.dataset.setMode; saveState(); renderTopMode(); renderSettings(); renderAlarms(); syncNativeSettings(); haptic('light'); return; }
+    if (t.dataset.setLang) { state.settings.defaultLang = t.dataset.setLang; studioLang = t.dataset.setLang; saveState(); renderSettings(); haptic('light'); return; }
+    if (t.dataset.setSnooze) { state.settings.snoozeMin = Number(t.dataset.setSnooze); saveState(); renderSettings(); syncNativeSettings(); haptic('light'); return; }
+    if (t.dataset.setFade !== undefined) { state.settings.fadeInSec = Number(t.dataset.setFade); saveState(); renderSettings(); syncNativeSettings(); haptic('light'); return; }
+    if (t.dataset.setAuto) { state.settings.autoStopMin = Number(t.dataset.setAuto); saveState(); renderSettings(); syncNativeSettings(); haptic('light'); return; }
+    if (t.dataset.setVol) { state.settings.volumeKeyAction = t.dataset.setVol; saveState(); renderSettings(); syncNativeSettings(); haptic('light'); return; }
+    if (t.dataset.perm) {
+      if (!isNative()) { toast('Available in the Android app'); return; }
+      if (t.dataset.perm === 'runtime' || (t.dataset.perm === 'notifications' && !perms.notifications)) {
+        await native('requestRuntimePermissions').catch(() => {});
+        setTimeout(refreshPerms, 1200);
+      } else {
+        await native('openPermissionSetting', { type: t.dataset.perm }).catch(() => {});
+      }
+      return;
+    }
+  });
+
+  // Editor direct buttons
+  $('edCancelBtn').addEventListener('click', () => closeEditor(false));
+  $('edSaveBtn').addEventListener('click', saveDraft);
+  $('pkAM').addEventListener('click', () => { if (draft && draft.hour24 >= 12) { draft.hour24 -= 12; haptic('light'); renderPicker(); } });
+  $('pkPM').addEventListener('click', () => { if (draft && draft.hour24 < 12) { draft.hour24 += 12; haptic('light'); renderPicker(); } });
+  $('edSpeakTimeSw').addEventListener('click', () => {
+    if (!draft) return;
+    draft.speakTime = !draft.speakTime;
+    if (draft.speakTime && !$('edPrefix').value.trim()) {
+      $('edPrefix').value = langInfo(draft.lang).prefix;
+    }
+    haptic('light'); renderEditorControls();
+  });
+  $('edRate').addEventListener('input', e => { if (draft) draft.rate = Number(e.target.value); $('edRateVal').textContent = Number(e.target.value).toFixed(2) + 'x'; });
+  $('edPitch').addEventListener('input', e => { if (draft) draft.pitch = Number(e.target.value); $('edPitchVal').textContent = Number(e.target.value).toFixed(2); });
+  $('edMicBtn').addEventListener('click', () => {
+    if (!draft) return;
+    dictate(draft.lang, 'Speak your alarm message...', txt => { $('edMsg').value = txt; });
+  });
+  $('edTtsPreviewBtn').addEventListener('click', () => {
+    if (!draft) return;
+    const msg = $('edMsg').value.trim() || langInfo(draft.lang).sample;
+    const full = draft.speakTime ? `${$('edPrefix').value.trim() || langInfo(draft.lang).prefix}. ${new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}. ${msg}` : msg;
+    playTts('ed_tts', full, draft.lang, Number($('edRate').value), Number($('edPitch').value));
+  });
+  $('edToneBtn').addEventListener('click', openSoundPicker);
+  $('sndBackBtn').addEventListener('click', closeSoundPicker);
+  $('sndImportBtn').addEventListener('click', triggerImport);
+
+  $('recBtn').addEventListener('click', () => isRecording ? stopRec(true) : startRec());
+  $('recPlayBtn').addEventListener('click', () => { if (draft && draft.hasVoiceClip) playTone('rec_clip', '', draft.id); });
+  $('recDelBtn').addEventListener('click', async () => {
+    if (!draft) return;
+    stopPreview();
+    await native('deleteVoiceClip', { id: draft.id }).catch(() => {});
+    draft.hasVoiceClip = false;
+    if (!draft.isNew) {
+      const orig = state.alarms.find(a => a.id === draft.id);
+      if (orig) { orig.hasVoiceClip = false; orig.useVoiceClip = false; saveState(); syncNativeAlarms(); }
+    }
+    renderRecUI(); toast('Clip deleted');
+  });
+
+  $('edTestBtn').addEventListener('click', () => {
+    if (!draft) return;
+    if (draft.useVoiceClip && !draft.hasVoiceClip) { toast('Record a voice clip first'); return; }
+    fireTestAlarm({
+      id: draft.id,
+      title: $('edTitle').value.trim() || 'Test Alarm',
+      message: $('edMsg').value.trim() || langInfo(draft.lang).sample,
+      lang: draft.lang,
+      sound: draft.sound,
+      useVoiceClip: !!draft.useVoiceClip,
+      rate: Number($('edRate').value),
+      pitch: Number($('edPitch').value),
+      snoozeMin: draft.snoozeMin,
+      dismissMode: draft.dismissMode,
+      vibratePattern: draft.vibratePattern,
+      fadeInSec: Math.min(draft.fadeInSec, 4),
+      speakTime: !!draft.speakTime,
+      speakPrefix: $('edPrefix').value.trim(),
+      alarmMode: resolvedAlarmMode(draft)
+    });
+  });
+
+  $('edDelBtn').addEventListener('click', () => {
+    if (!draft || draft.isNew) return;
+    const id = draft.id;
+    openConfirm('Delete Alarm', 'This alarm and its recorded voice clip will be removed.', 'Delete', async () => {
+      await native('deleteVoiceClip', { id }).catch(() => {});
+      state.alarms = state.alarms.filter(a => a.id !== id);
+      saveState(); await syncNativeAlarms();
+      await closeEditor(true);
+      renderAlarms(); renderStudio(); updateClock();
+      toast('Alarm deleted');
+    });
+  });
+
+  // Studio direct buttons
+  $('stRate').addEventListener('input', e => $('stRateVal').textContent = Number(e.target.value).toFixed(2) + 'x');
+  $('stPitch').addEventListener('input', e => $('stPitchVal').textContent = Number(e.target.value).toFixed(2));
+  $('stSpeakTimeBtn').addEventListener('click', () => { studioSpeakTime = !studioSpeakTime; renderStudio(); haptic('light'); });
+  $('stMicBtn').addEventListener('click', () => dictate(studioLang, 'Speak your message...', txt => { $('stMsg').value = txt; }));
+  $('stPlayBtn').addEventListener('click', () => {
+    const msg = $('stMsg').value.trim();
+    const full = studioSpeakTime ? `${langInfo(studioLang).prefix}. ${new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}. ${msg}` : msg;
+    playTts('studio_tts', full, studioLang, Number($('stRate').value), Number($('stPitch').value));
+  });
+  $('stUseBtn').addEventListener('click', () => {
+    const msg = $('stMsg').value.trim();
+    openEditor(null, {
+      title: msg.slice(0, 30) || 'Voice Alarm',
+      message: msg,
+      lang: studioLang,
+      rate: Number($('stRate').value),
+      pitch: Number($('stPitch').value),
+      speakTime: studioSpeakTime,
+      speakPrefix: langInfo(studioLang).prefix
+    });
+  });
+  $('quickRecAlarmBtn').addEventListener('click', () => openEditor(null, { useVoiceClip: true, title: 'My Voice Alarm' }));
+  $('studioImportBtn').addEventListener('click', triggerImport);
+
+  $('addPresetBtn').addEventListener('click', () => {
+    $('prTitle').value = '';
+    $('prMsg').value = $('stMsg').value.trim();
+    $('presetModal').classList.add('open');
+  });
+  $('prCancelBtn').addEventListener('click', () => $('presetModal').classList.remove('open'));
+  $('prSaveBtn').addEventListener('click', () => {
+    const title = $('prTitle').value.trim();
+    const msg = $('prMsg').value.trim();
+    if (!title || !msg) { toast('Enter both title and message'); return; }
+    state.customPresets.unshift({ id: uid('pr'), title, msg, hour24: 8, minute: 0, days: [] });
+    saveState();
+    $('presetModal').classList.remove('open');
+    renderStudio();
+    toast('Preset saved');
+  });
+
+  // Confirm modal
+  $('cfCancelBtn').addEventListener('click', closeConfirm);
+  $('cfOkBtn').addEventListener('click', () => { const fn = confirmCb; closeConfirm(); if (fn) fn(); });
+
+  // Settings direct
+  $('refreshPermBtn').addEventListener('click', () => { refreshPerms(); toast('Permissions checked'); });
+  $('setTestBtn').addEventListener('click', () => fireTestAlarm({}));
+
+  // Native Back Button
+  window.__onNativeBack = function() {
+    if (isRecording) { stopRec(false); return true; }
+    if ($('confirmModal').classList.contains('open')) { closeConfirm(); return true; }
+    if ($('presetModal').classList.contains('open')) { $('presetModal').classList.remove('open'); return true; }
+    if ($('soundSheet').classList.contains('open')) { closeSoundPicker(); return true; }
+    if ($('editorSheet').classList.contains('open')) { closeEditor(false); return true; }
+    if (activeTab !== 'alarms') { switchTab('alarms'); return true; }
+    return false;
+  };
+
+  // Lifecycle
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      pullFiredOneTime();
+      refreshPerms();
+      updateClock();
+      renderAlarms();
+    } else {
+      stopPreview();
+    }
+  });
+  window.addEventListener('focus', () => { pullFiredOneTime(); refreshPerms(); updateClock(); });
+
+  // Init
+  function init() {
+    applyTheme();
+    renderTopMode();
+    renderAlarms();
+    renderSettings();
+    updateClock();
+    setInterval(updateClock, 1000);
+    setInterval(() => { if (activeTab === 'alarms') renderAlarms(); }, 30000);
+    if (isNative()) {
+      syncNativeSettings();
+      pullFiredOneTime();
+      refreshPerms();
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>
