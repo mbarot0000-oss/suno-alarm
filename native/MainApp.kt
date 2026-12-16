@@ -173,13 +173,15 @@ private fun SunoAlarmApp(
 
     var toastMsg by remember { mutableStateOf<String?>(null) }
     var toastId by remember { mutableIntStateOf(0) }
+    var toastDurationMs by remember { mutableLongStateOf(2400L) }
 
     var askedNotif by remember { mutableStateOf(false) }
     var askedMic by remember { mutableStateOf(false) }
-    var pendingSpeechCb by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    var pendingSpeechCb by remember { mutableStateOf<((List<String>) -> Unit)?>(null) }
     var pendingMicRecord by remember { mutableStateOf(false) }
 
-    fun showToast(msg: String) {
+    fun showToast(msg: String, long: Boolean = false) {
+        toastDurationMs = if (long) 4200L else 2400L
         toastMsg = msg
         toastId++
     }
@@ -297,9 +299,15 @@ private fun SunoAlarmApp(
         val cb = pendingSpeechCb
         pendingSpeechCb = null
         if (res.resultCode == Activity.RESULT_OK) {
-            val txt = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()?.trim().orEmpty()
-            if (txt.isNotEmpty()) cb?.invoke(txt)
+            val list = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.distinct()
+                .orEmpty()
+            if (list.isNotEmpty()) cb?.invoke(list)
+            else showToast("Could not catch that, try again")
+        } else if (res.resultCode != Activity.RESULT_CANCELED) {
+            showToast("Voice input failed, try again")
         }
     }
 
@@ -322,19 +330,36 @@ private fun SunoAlarmApp(
         }
     }
 
-    fun launchSpeech(lang: String, prompt: String, onText: (String) -> Unit) {
+    fun launchSpeechResults(
+        lang: String,
+        prompt: String,
+        maxResults: Int = 5,
+        onResults: (List<String>) -> Unit
+    ) {
         stopPreview()
+        val code = lang.ifBlank { settings.defaultLang }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, code)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, code)
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
             putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, maxResults.coerceIn(1, 5))
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2000L)
+            putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
         }
-        pendingSpeechCb = onText
+        pendingSpeechCb = onResults
         runCatching { speechLauncher.launch(intent) }.onFailure {
             pendingSpeechCb = null
             showToast("Speech recognition unavailable")
+        }
+    }
+
+    fun launchSpeech(lang: String, prompt: String, onText: (String) -> Unit) {
+        launchSpeechResults(lang, prompt, maxResults = 3) { results ->
+            results.firstOrNull()?.let(onText)
         }
     }
 
@@ -447,7 +472,7 @@ private fun SunoAlarmApp(
 
     LaunchedEffect(toastId) {
         if (toastMsg != null) {
-            delay(2400L)
+            delay(toastDurationMs)
             toastMsg = null
         }
     }
@@ -526,11 +551,20 @@ private fun SunoAlarmApp(
                                 onRateChange = { stRate = it },
                                 onPitchChange = { stPitch = it },
                                 onSpeakTimeChange = { stSpeakTime = it },
-                                onDictate = { launchSpeech(stLang, "Speak your message...") { stMsg = it } },
+                                onDictate = {
+                                    val hint = when (stLang) {
+                                        "gu-IN" -> "Gujarati · તમારો મેસેજ બોલો..."
+                                        "en-IN" -> "English · Speak your message..."
+                                        else -> "Hindi · अपना मैसेज बोलें..."
+                                    }
+                                    launchSpeech(stLang, hint) { stMsg = it }
+                                },
                                 onPreviewStudio = {
                                     val msg = stMsg.trim()
                                     val full = if (stSpeakTime && msg.isNotEmpty()) {
-                                        "${langOf(stLang).prefix}. ${TimeUtils.formatShortTime(stLang)}. $msg"
+                                        val sep = if (stLang == "en-IN") " " else ", "
+                                        val end = if (stLang == "hi-IN") "। " else ". "
+                                        "${langOf(stLang).prefix}$sep${TimeUtils.formatShortTime(stLang)}$end$msg"
                                     } else msg
                                     previewTts("studio_tts", full, stLang, stRate, stPitch)
                                 },
@@ -621,30 +655,6 @@ private fun SunoAlarmApp(
                                     runCatching {
                                         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(APP_PRIVACY_URL)))
                                     }.onFailure { showToast("Could not open link") }
-                                },
-                                onTestAlarm = {
-                                    stopPreview()
-                                    val lang = langOf(settings.defaultLang)
-                                    val cal = Calendar.getInstance()
-                                    AlarmScheduler.launchTestAlarm(
-                                        ctx,
-                                        RingPayload(
-                                            id = "test_alarm",
-                                            title = "Test alarm",
-                                            message = lang.sample,
-                                            lang = lang.code,
-                                            sound = "sys:default",
-                                            snoozeMin = settings.snoozeMin,
-                                            fadeInSec = settings.fadeInSec.coerceIn(0, 4),
-                                            speakTime = true,
-                                            speakPrefix = lang.prefix,
-                                            autoStopMin = 2,
-                                            alarmMode = settings.mode,
-                                            hour24 = cal.get(Calendar.HOUR_OF_DAY),
-                                            minute = cal.get(Calendar.MINUTE),
-                                            isTest = true
-                                        )
-                                    )
                                 }
                             )
                         }
@@ -676,13 +686,14 @@ private fun SunoAlarmApp(
                         iconSize = 21.dp,
                         onClick = {
                             PermUtils.haptic(ctx, "light")
-                                                    val hint = when (settings.defaultLang) {
-                                "gu-IN" -> "જેમ કે: 8 વાગીને 15 મિનિટે મારા જમવાનો ટાઈમ છે"
-                                "en-IN" -> "e.g. 8:15 it is my dinner time"
-                                else -> "जैसे: 8 बजकर 15 मिनट पर मेरा खाने का टाइम है"
+                            val hint = when (settings.defaultLang) {
+                                "gu-IN" -> "Gujarati · જેમ કે: 8 વાગીને 15 મિનિટે મારા જમવાનો ટાઈમ છે"
+                                "en-IN" -> "English · e.g. 8:15 it is my dinner time"
+                                else -> "Hindi · जैसे: 8 बजकर 15 मिनट पर मेरा खाने का टाइम है"
                             }
-                            launchSpeech(settings.defaultLang, hint) { txt ->
-                                val parsed = VoiceParser.parse(txt, settings.defaultLang)
+                            launchSpeechResults(settings.defaultLang, hint, maxResults = 5) { candidates ->
+                                val parsed = VoiceParser.parseBest(candidates, settings.defaultLang)
+                                val heard = parsed.rawText.ifBlank { candidates.first() }.take(52)
                                 openNewAlarm(
                                     title = parsed.title.ifBlank { "Alarm" },
                                     message = parsed.message,
@@ -690,8 +701,12 @@ private fun SunoAlarmApp(
                                     hour24 = parsed.hour24,
                                     minute = parsed.minute
                                 )
+                                if (parsed.hasTime) {
+                                    showToast("Heard: \"$heard\"", long = true)
+                                } else {
+                                    showToast("Time not detected — check wheel. Heard: \"$heard\"", long = true)
+                                }
                             }
-
                         }
                     )
                     SunoIconCircle(
@@ -745,7 +760,12 @@ private fun SunoAlarmApp(
                     onPreviewTts = ::previewTts,
                     onPreviewTone = ::previewTone,
                     onDictateMsg = {
-                        launchSpeech(draft.lang, "Speak your alarm message...") { txt ->
+                        val hint = when (draft.lang) {
+                            "gu-IN" -> "Gujarati · અલાર્મ મેસેજ બોલો..."
+                            "en-IN" -> "English · Speak your alarm message..."
+                            else -> "Hindi · अलार्म मैसेज बोलें..."
+                        }
+                        launchSpeech(draft.lang, hint) { txt ->
                             editorDraft = editorDraft?.copy(message = txt)
                         }
                     },
@@ -788,7 +808,17 @@ private fun SunoAlarmApp(
 
         when (settingsSheet) {
             "mode" -> SunoOptionSheet("Alarm mode", MODE_OPTS.map { SheetOption(it.first, it.second) }, settings.mode, { v -> updateSettings(true) { it.copy(mode = v) } }) { settingsSheet = "" }
-            "lang" -> SunoOptionSheet("Default language", LANG_OPTIONS.map { SheetOption(it.code, it.label) }, settings.defaultLang, { v -> stLang = v; updateSettings { it.copy(defaultLang = v) } }) { settingsSheet = "" }
+            "lang" -> SunoOptionSheet(
+                "Default language",
+                LANG_OPTIONS.map { SheetOption(it.code, it.label) },
+                settings.defaultLang,
+                { v ->
+                    val oldSample = langOf(stLang).sample
+                    stLang = v
+                    if (stMsg.isBlank() || stMsg.trim() == oldSample) stMsg = langOf(v).sample
+                    updateSettings { it.copy(defaultLang = v) }
+                }
+            ) { settingsSheet = "" }
             "snooze" -> SunoOptionSheet("Snooze duration", SNOOZE_OPTS, settings.snoozeMin, { v -> updateSettings(true) { it.copy(snoozeMin = v) } }) { settingsSheet = "" }
             "fade" -> SunoOptionSheet("Volume fade-in", FADE_OPTS, settings.fadeInSec, { v -> updateSettings(true) { it.copy(fadeInSec = v) } }) { settingsSheet = "" }
             "auto" -> SunoOptionSheet("Auto-stop ringing", AUTO_STOP_OPTS, settings.autoStopMin, { v -> updateSettings(true) { it.copy(autoStopMin = v) } }) { settingsSheet = "" }
@@ -925,7 +955,7 @@ private fun AlarmsTab(
                     val nt = TimeUtils.fmt12(nextPair.first.hour24, nextPair.first.minute)
                     val title = nextPair.first.title.ifBlank { "Alarm" }
                     Text(
-                        text = "Ring ${TimeUtils.formatCountdown(nextPair.second)} · ${nt.first}:${nt.second} ${nt.third}",
+                        text = "Rings ${TimeUtils.formatCountdown(nextPair.second)} · ${nt.first}:${nt.second} ${nt.third}",
                         color = c.accent,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
@@ -1045,9 +1075,14 @@ private fun AlarmRowCard(
         if (alarm.alarmMode != "default" && alarm.alarmMode != "normal") add(labelOfMode(alarm.alarmMode))
     }.joinToString(" · ")
 
+    val displayTitle = alarm.title.ifBlank { "Alarm" }
     val subMsg = when {
         alarm.useVoiceClip && alarm.hasVoiceClip -> "Personal voice clip"
-        alarm.message.isNotBlank() -> alarm.message
+        alarm.message.isNotBlank() -> {
+            val tNorm = displayTitle.trim().trimEnd('.', '।', '!', '?')
+            val mNorm = alarm.message.trim().trimEnd('.', '।', '!', '?')
+            if (mNorm.isEmpty() || mNorm.equals(tNorm, ignoreCase = true)) "" else alarm.message.trim()
+        }
         alarm.speakTime -> "Speaks current time"
         else -> ""
     }
@@ -1091,7 +1126,7 @@ private fun AlarmRowCard(
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                text = alarm.title.ifBlank { "Alarm" },
+                text = displayTitle,
                 color = if (on) c.text else c.textSub,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Medium,
@@ -1362,8 +1397,7 @@ private fun SettingsTab(
     onOpenSheet: (String) -> Unit,
     onRefreshPerms: () -> Unit,
     onPermAction: (String) -> Unit,
-    onOpenPrivacy: () -> Unit,
-    onTestAlarm: () -> Unit
+    onOpenPrivacy: () -> Unit
 ) {
     val c = Suno.colors
     val scroll = rememberScrollState()
@@ -1447,7 +1481,6 @@ private fun SettingsTab(
                 )
             }
 
-            
             Spacer(Modifier.height(28.dp))
         }
     }
