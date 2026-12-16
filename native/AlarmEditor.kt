@@ -386,7 +386,7 @@ internal fun AlarmEditorOverlay(
 
             Spacer(Modifier.height(22.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SunoSoftButton("Test alarm", onClick = onTest, tinted = true, modifier = Modifier.weight(1f))
+                SunoSoftButton("Preview alarm", onClick = onTest, tinted = true, modifier = Modifier.weight(1f))
                 if (!isNew) {
                     SunoSoftButton("Delete", onClick = onDelete, danger = true, modifier = Modifier.weight(1f))
                 }
