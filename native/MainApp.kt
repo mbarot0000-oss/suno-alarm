@@ -730,7 +730,7 @@ private fun SunoAlarmApp(
                         } else {
                             stopPreview()
                             val ready = draft.copy(
-                                title = draft.title.trim().ifEmpty { "Test alarm" },
+                                title = draft.title.trim().ifEmpty { "Alarm" },
                                 message = draft.message.trim().ifEmpty { langOf(draft.lang).sample }
                             )
                             AlarmScheduler.launchTestAlarm(ctx, RingPayload.fromAlarm(ready, settings, 98_999, isTest = true))
@@ -1441,11 +1441,6 @@ private fun SettingsTab(
                 )
             }
 
-            Spacer(Modifier.height(22.dp))
-            SunoPrimaryButton(
-                text = "Test alarm screen",
-                onClick = onTestAlarm,
-                modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(28.dp))
         }
