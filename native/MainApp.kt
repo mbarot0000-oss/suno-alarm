@@ -1441,7 +1441,7 @@ private fun SettingsTab(
                 )
             }
 
-            )
+            
             Spacer(Modifier.height(28.dp))
         }
     }
