@@ -1576,7 +1576,8 @@ class AlarmActivity : ComponentActivity(), SensorEventListener {
         runCatching {
             startService(Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_SNOOZE).putExtras(p.toBundle()))
         }
-        if (p.isTest) Toast.makeText(this, "Test snooze (${p.snoozeMin} min)", Toast.LENGTH_SHORT).show()
+                if (p.isTest) Toast.makeText(this, "Snooze preview (${p.snoozeMin} min)", Toast.LENGTH_SHORT).show()
+
         runCatching { finishAndRemoveTask() }
     }
 
@@ -1603,7 +1604,7 @@ private fun RingingScreen(
     val (hh, mm, ap) = TimeUtils.fmt12(payload.hour24, payload.minute)
     val dateStr = remember { SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(Date()) }
     val tag = when {
-        payload.isTest -> "Test alarm"
+        payload.isTest -> "Preview"
         payload.alarmMode == "silent" -> "Silent alarm"
         payload.alarmMode == "vibrate" -> "Vibrate only"
         payload.usingVoiceClip -> "My voice"
