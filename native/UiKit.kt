@@ -560,9 +560,7 @@ fun SunoRow(
     }
 }
 
-@Composable
-private fun Modifier.widthIn(max: Dp): Modifier =
-    androidx.compose.foundation.layout.run { this@widthIn.widthIn(max = max) }
+
 
 @Composable
 fun SunoSwitch(
