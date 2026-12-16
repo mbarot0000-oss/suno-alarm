@@ -17,6 +17,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,9 +36,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -94,6 +94,9 @@ class MainActivity : ComponentActivity() {
             SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         }
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+        }
     }
 
     override fun onResume() {
@@ -283,11 +286,8 @@ private fun SunoAlarmApp(
         if (pendingMicRecord) {
             pendingMicRecord = false
             val d = editorDraft
-            if (perms.microphone && d != null) {
-                startRecNow(d.id)
-            } else {
-                showToast("Microphone permission required")
-            }
+            if (perms.microphone && d != null) startRecNow(d.id)
+            else showToast("Microphone permission required")
         }
     }
 
@@ -407,7 +407,7 @@ private fun SunoAlarmApp(
             return
         }
         val clean = d.copy(
-            title = d.title.trim().ifEmpty { if (d.useVoiceClip) "Voice Alarm" else "Alarm" },
+            title = d.title.trim().ifEmpty { if (d.useVoiceClip) "Voice alarm" else "Alarm" },
             message = d.message.trim(),
             speakPrefix = d.speakPrefix.trim(),
             enabled = true
@@ -429,17 +429,9 @@ private fun SunoAlarmApp(
         }
     }
 
-    LaunchedEffect(settings.theme) {
-        onThemeChange(settings.theme == "ceramic")
-    }
-
-    LaunchedEffect(resumeTick) {
-        refreshStateFromSystem()
-    }
-
-    LaunchedEffect(stopTick) {
-        playingKey = ""
-    }
+    LaunchedEffect(settings.theme) { onThemeChange(settings.theme == "ceramic") }
+    LaunchedEffect(resumeTick) { refreshStateFromSystem() }
+    LaunchedEffect(stopTick) { playingKey = "" }
 
     LaunchedEffect(isRecording) {
         while (isRecording) {
@@ -475,191 +467,187 @@ private fun SunoAlarmApp(
 
     SunoTheme(isCeramic = settings.theme == "ceramic") {
         val c = Suno.colors
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(c.bg)
-        ) {
+        Box(modifier = Modifier.fillMaxSize().background(c.bg)) {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) {
-                    when (activeTab) {
-                        0 -> AlarmsTab(
-                            alarms = alarms,
-                            settings = settings,
-                            perms = perms,
-                            systemTones = systemTones,
-                            customAudios = customAudios,
-                            nowMs = nowMs,
-                            onCycleMode = {
-                                val idx = MODE_OPTS.indexOfFirst { it.first == settings.mode }.coerceAtLeast(0)
-                                val next = MODE_OPTS[(idx + 1) % MODE_OPTS.size]
-                                updateSettings(reschedule = true) { it.copy(mode = next.first) }
-                                PermUtils.haptic(ctx, "tick")
-                                showToast("Mode: ${next.second}")
-                            },
-                            onToggleTheme = {
-                                updateSettings { it.copy(theme = if (it.theme == "ceramic") "dark" else "ceramic") }
-                                PermUtils.haptic(ctx, "tick")
-                            },
-                            onFixPerms = {
-                                stopPreview()
-                                activeTab = 2
-                            },
-                            onToggleAlarm = { item ->
-                                val on = !item.enabled
-                                saveAlarms(alarms.map { if (it.id == item.id) it.copy(enabled = on) else it })
-                                PermUtils.haptic(ctx, "medium")
-                                if (on) {
-                                    val ms = TimeUtils.nextTriggerMs(item.hour24, item.minute, item.days)
-                                    showToast("Rings ${TimeUtils.formatCountdown(ms)}")
-                                }
-                            },
-                            onEditAlarm = ::openEditAlarm
-                        )
-                        1 -> VoiceStudioTab(
-                            lang = stLang,
-                            message = stMsg,
-                            rate = stRate,
-                            pitch = stPitch,
-                            speakTime = stSpeakTime,
-                            alarms = alarms,
-                            customPresets = customPresets,
-                            customAudios = customAudios,
-                            playingKey = playingKey,
-                            onLangChange = { code ->
-                                val oldSample = langOf(stLang).sample
-                                stLang = code
-                                if (stMsg.isBlank() || stMsg.trim() == oldSample) {
-                                    stMsg = langOf(code).sample
-                                }
-                            },
-                            onMsgChange = { stMsg = it },
-                            onRateChange = { stRate = it },
-                            onPitchChange = { stPitch = it },
-                            onSpeakTimeChange = { stSpeakTime = it },
-                            onDictate = {
-                                launchSpeech(stLang, "Speak your message...") { stMsg = it }
-                            },
-                            onPreviewStudio = {
-                                val msg = stMsg.trim()
-                                val full = if (stSpeakTime && msg.isNotEmpty()) {
-                                    "${langOf(stLang).prefix}. ${TimeUtils.formatShortTime(stLang)}. $msg"
-                                } else msg
-                                previewTts("studio_tts", full, stLang, stRate, stPitch)
-                            },
-                            onSetFromStudio = {
-                                val msg = stMsg.trim()
-                                openNewAlarm(
-                                    title = msg.take(30).ifEmpty { "Voice Alarm" },
-                                    message = msg,
-                                    lang = stLang,
-                                    rate = stRate,
-                                    pitch = stPitch,
-                                    speakTime = stSpeakTime
-                                )
-                            },
-                            onNewPreset = { showPresetDialog = true },
-                            onPlayPreset = { p -> previewTts("pr_${p.id}", p.text, stLang, stRate, stPitch) },
-                            onUsePreset = { p ->
-                                openNewAlarm(
-                                    title = p.title,
-                                    message = p.text,
-                                    lang = stLang,
-                                    hour24 = p.hour24,
-                                    minute = p.minute,
-                                    days = p.days
-                                )
-                            },
-                            onDeletePreset = { id ->
-                                val next = customPresets.filterNot { it.id == id }
-                                customPresets = next
-                                PrefsStore.saveCustomPresets(ctx, next)
-                                showToast("Preset deleted")
-                            },
-                            onRecordNew = { openNewAlarm(title = "My Voice Alarm", useVoiceClip = true) },
-                            onPlayClip = { id -> previewTone("vc_$id", "", id) },
-                            onEditAlarm = ::openEditAlarm,
-                            onDeleteClip = { id ->
-                                confirmReq = ConfirmReq("Delete Voice Clip", "Remove this recorded clip from its alarm?") {
+                    Crossfade(targetState = activeTab, animationSpec = tween(140), label = "tab") { tab ->
+                        when (tab) {
+                            0 -> AlarmsTab(
+                                alarms = alarms,
+                                settings = settings,
+                                perms = perms,
+                                systemTones = systemTones,
+                                customAudios = customAudios,
+                                nowMs = nowMs,
+                                onCycleMode = {
+                                    val idx = MODE_OPTS.indexOfFirst { it.first == settings.mode }.coerceAtLeast(0)
+                                    val next = MODE_OPTS[(idx + 1) % MODE_OPTS.size]
+                                    updateSettings(reschedule = true) { it.copy(mode = next.first) }
+                                    PermUtils.haptic(ctx, "tick")
+                                    showToast("Mode: ${next.second}")
+                                },
+                                onToggleTheme = {
+                                    updateSettings { it.copy(theme = if (it.theme == "ceramic") "dark" else "ceramic") }
+                                    PermUtils.haptic(ctx, "tick")
+                                },
+                                onFixPerms = {
                                     stopPreview()
-                                    ToneRepo.deleteVoiceClips(ctx, id)
-                                    saveAlarms(alarms.map { if (it.id == id) it.copy(hasVoiceClip = false, useVoiceClip = false) else it })
-                                    showToast("Voice clip deleted")
-                                }
-                            },
-                            onImportAudio = { audioPicker.launch(arrayOf("audio/*")) },
-                            onPlayAudio = { id -> previewTone("ca_$id", id, "") },
-                            onDeleteAudio = { id ->
-                                confirmReq = ConfirmReq("Delete Custom Audio", "Alarms using this tone will switch back to Default Alarm.") {
-                                    stopPreview()
-                                    ToneRepo.deleteCustomAudio(ctx, id)
-                                    val nextAud = customAudios.filterNot { it.id == id }
-                                    customAudios = nextAud
-                                    PrefsStore.saveCustomAudios(ctx, nextAud)
-                                    saveAlarms(alarms.map { if (it.sound == id) it.copy(sound = "sys:default") else it })
-                                    showToast("Audio removed")
-                                }
-                            }
-                        )
-                        else -> SettingsTab(
-                            settings = settings,
-                            perms = perms,
-                            onSetTheme = { t ->
-                                updateSettings { it.copy(theme = t) }
-                                PermUtils.haptic(ctx, "tick")
-                            },
-                            onOpenSheet = { settingsSheet = it },
-                            onRefreshPerms = {
-                                perms = PermUtils.check(ctx)
-                                showToast("Permissions checked")
-                            },
-                            onPermAction = { type ->
-                                when (type) {
-                                    "notifications" -> {
-                                        if (Build.VERSION.SDK_INT >= 33 && !askedNotif) {
-                                            askedNotif = true
-                                            permLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-                                        } else PermUtils.openSetting(ctx, "notifications")
+                                    activeTab = 2
+                                },
+                                onToggleAlarm = { item ->
+                                    val on = !item.enabled
+                                    saveAlarms(alarms.map { if (it.id == item.id) it.copy(enabled = on) else it })
+                                    PermUtils.haptic(ctx, "medium")
+                                    if (on) {
+                                        val ms = TimeUtils.nextTriggerMs(item.hour24, item.minute, item.days)
+                                        showToast("Rings ${TimeUtils.formatCountdown(ms)}")
                                     }
-                                    "microphone" -> {
-                                        if (!askedMic) {
-                                            askedMic = true
-                                            permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
-                                        } else PermUtils.openSetting(ctx, "app")
+                                },
+                                onEditAlarm = ::openEditAlarm
+                            )
+                            1 -> VoiceStudioTab(
+                                lang = stLang,
+                                message = stMsg,
+                                rate = stRate,
+                                pitch = stPitch,
+                                speakTime = stSpeakTime,
+                                alarms = alarms,
+                                customPresets = customPresets,
+                                customAudios = customAudios,
+                                playingKey = playingKey,
+                                onLangChange = { code ->
+                                    val oldSample = langOf(stLang).sample
+                                    stLang = code
+                                    if (stMsg.isBlank() || stMsg.trim() == oldSample) {
+                                        stMsg = langOf(code).sample
                                     }
-                                    else -> PermUtils.openSetting(ctx, type)
-                                }
-                            },
-                            onOpenPrivacy = {
-                                runCatching {
-                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(APP_PRIVACY_URL)))
-                                }.onFailure { showToast("Could not open link") }
-                            },
-                            onTestAlarm = {
-                                stopPreview()
-                                val lang = langOf(settings.defaultLang)
-                                val cal = Calendar.getInstance()
-                                AlarmScheduler.launchTestAlarm(
-                                    ctx,
-                                    RingPayload(
-                                        id = "test_alarm",
-                                        title = "Test Alarm",
-                                        message = lang.sample,
-                                        lang = lang.code,
-                                        sound = "sys:default",
-                                        snoozeMin = settings.snoozeMin,
-                                        fadeInSec = settings.fadeInSec.coerceIn(0, 4),
-                                        speakTime = true,
-                                        speakPrefix = lang.prefix,
-                                        autoStopMin = 2,
-                                        alarmMode = settings.mode,
-                                        hour24 = cal.get(Calendar.HOUR_OF_DAY),
-                                        minute = cal.get(Calendar.MINUTE),
-                                        isTest = true
+                                },
+                                onMsgChange = { stMsg = it },
+                                onRateChange = { stRate = it },
+                                onPitchChange = { stPitch = it },
+                                onSpeakTimeChange = { stSpeakTime = it },
+                                onDictate = { launchSpeech(stLang, "Speak your message...") { stMsg = it } },
+                                onPreviewStudio = {
+                                    val msg = stMsg.trim()
+                                    val full = if (stSpeakTime && msg.isNotEmpty()) {
+                                        "${langOf(stLang).prefix}. ${TimeUtils.formatShortTime(stLang)}. $msg"
+                                    } else msg
+                                    previewTts("studio_tts", full, stLang, stRate, stPitch)
+                                },
+                                onSetFromStudio = {
+                                    val msg = stMsg.trim()
+                                    openNewAlarm(
+                                        title = msg.take(30).ifEmpty { "Voice alarm" },
+                                        message = msg,
+                                        lang = stLang,
+                                        rate = stRate,
+                                        pitch = stPitch,
+                                        speakTime = stSpeakTime
                                     )
-                                )
-                            }
-                        )
+                                },
+                                onNewPreset = { showPresetDialog = true },
+                                onPlayPreset = { p -> previewTts("pr_${p.id}", p.text, stLang, stRate, stPitch) },
+                                onUsePreset = { p ->
+                                    openNewAlarm(
+                                        title = p.title,
+                                        message = p.text,
+                                        lang = stLang,
+                                        hour24 = p.hour24,
+                                        minute = p.minute,
+                                        days = p.days
+                                    )
+                                },
+                                onDeletePreset = { id ->
+                                    val next = customPresets.filterNot { it.id == id }
+                                    customPresets = next
+                                    PrefsStore.saveCustomPresets(ctx, next)
+                                    showToast("Preset deleted")
+                                },
+                                onRecordNew = { openNewAlarm(title = "My voice alarm", useVoiceClip = true) },
+                                onPlayClip = { id -> previewTone("vc_$id", "", id) },
+                                onEditAlarm = ::openEditAlarm,
+                                onDeleteClip = { id ->
+                                    confirmReq = ConfirmReq("Delete voice clip", "Remove this recorded clip from its alarm?") {
+                                        stopPreview()
+                                        ToneRepo.deleteVoiceClips(ctx, id)
+                                        saveAlarms(alarms.map { if (it.id == id) it.copy(hasVoiceClip = false, useVoiceClip = false) else it })
+                                        showToast("Voice clip deleted")
+                                    }
+                                },
+                                onImportAudio = { audioPicker.launch(arrayOf("audio/*")) },
+                                onPlayAudio = { id -> previewTone("ca_$id", id, "") },
+                                onDeleteAudio = { id ->
+                                    confirmReq = ConfirmReq("Delete custom audio", "Alarms using this tone will switch back to Default Alarm.") {
+                                        stopPreview()
+                                        ToneRepo.deleteCustomAudio(ctx, id)
+                                        val nextAud = customAudios.filterNot { it.id == id }
+                                        customAudios = nextAud
+                                        PrefsStore.saveCustomAudios(ctx, nextAud)
+                                        saveAlarms(alarms.map { if (it.sound == id) it.copy(sound = "sys:default") else it })
+                                        showToast("Audio removed")
+                                    }
+                                }
+                            )
+                            else -> SettingsTab(
+                                settings = settings,
+                                perms = perms,
+                                onSetTheme = { t ->
+                                    updateSettings { it.copy(theme = t) }
+                                    PermUtils.haptic(ctx, "tick")
+                                },
+                                onOpenSheet = { settingsSheet = it },
+                                onRefreshPerms = {
+                                    perms = PermUtils.check(ctx)
+                                    showToast("Permissions checked")
+                                },
+                                onPermAction = { type ->
+                                    when (type) {
+                                        "notifications" -> {
+                                            if (Build.VERSION.SDK_INT >= 33 && !askedNotif) {
+                                                askedNotif = true
+                                                permLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                                            } else PermUtils.openSetting(ctx, "notifications")
+                                        }
+                                        "microphone" -> {
+                                            if (!askedMic) {
+                                                askedMic = true
+                                                permLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+                                            } else PermUtils.openSetting(ctx, "app")
+                                        }
+                                        else -> PermUtils.openSetting(ctx, type)
+                                    }
+                                },
+                                onOpenPrivacy = {
+                                    runCatching {
+                                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(APP_PRIVACY_URL)))
+                                    }.onFailure { showToast("Could not open link") }
+                                },
+                                onTestAlarm = {
+                                    stopPreview()
+                                    val lang = langOf(settings.defaultLang)
+                                    val cal = Calendar.getInstance()
+                                    AlarmScheduler.launchTestAlarm(
+                                        ctx,
+                                        RingPayload(
+                                            id = "test_alarm",
+                                            title = "Test alarm",
+                                            message = lang.sample,
+                                            lang = lang.code,
+                                            sound = "sys:default",
+                                            snoozeMin = settings.snoozeMin,
+                                            fadeInSec = settings.fadeInSec.coerceIn(0, 4),
+                                            speakTime = true,
+                                            speakPrefix = lang.prefix,
+                                            autoStopMin = 2,
+                                            alarmMode = settings.mode,
+                                            hour24 = cal.get(Calendar.HOUR_OF_DAY),
+                                            minute = cal.get(Calendar.MINUTE),
+                                            isTest = true
+                                        )
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
                 SunoBottomBar(
@@ -677,16 +665,15 @@ private fun SunoAlarmApp(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .navigationBarsPadding()
-                        .padding(end = 18.dp, bottom = 80.dp),
+                        .padding(end = 20.dp, bottom = 78.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     SunoIconCircle(
                         icon = Icons.Rounded.Mic,
                         contentDescription = "Voice alarm",
-                        size = 50.dp,
-                        iconSize = 22.dp,
-                        shape = RoundedCornerShape(16.dp),
+                        size = 48.dp,
+                        iconSize = 21.dp,
                         onClick = {
                             PermUtils.haptic(ctx, "light")
                             launchSpeech(settings.defaultLang, "e.g. Subah 7 baje dawai leni hai") { txt ->
@@ -704,10 +691,9 @@ private fun SunoAlarmApp(
                     SunoIconCircle(
                         icon = Icons.Rounded.Add,
                         contentDescription = "Add alarm",
-                        size = 58.dp,
+                        size = 56.dp,
                         iconSize = 28.dp,
                         accent = true,
-                        shape = RoundedCornerShape(19.dp),
                         onClick = {
                             PermUtils.haptic(ctx, "light")
                             openNewAlarm()
@@ -731,7 +717,7 @@ private fun SunoAlarmApp(
                     onSave = ::saveEditor,
                     onDelete = {
                         val id = draft.id
-                        confirmReq = ConfirmReq("Delete Alarm", "This alarm and any recorded clip will be removed.") {
+                        confirmReq = ConfirmReq("Delete alarm", "This alarm and any recorded clip will be removed.") {
                             ToneRepo.deleteVoiceClips(ctx, id)
                             saveAlarms(alarms.filterNot { it.id == id })
                             closeEditor(saved = true)
@@ -744,7 +730,7 @@ private fun SunoAlarmApp(
                         } else {
                             stopPreview()
                             val ready = draft.copy(
-                                title = draft.title.trim().ifEmpty { "Test Alarm" },
+                                title = draft.title.trim().ifEmpty { "Test alarm" },
                                 message = draft.message.trim().ifEmpty { langOf(draft.lang).sample }
                             )
                             AlarmScheduler.launchTestAlarm(ctx, RingPayload.fromAlarm(ready, settings, 98_999, isTest = true))
@@ -790,17 +776,17 @@ private fun SunoAlarmApp(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 82.dp)
+                    .padding(horizontal = 24.dp, vertical = 78.dp)
             )
         }
 
         when (settingsSheet) {
-            "mode" -> SunoOptionSheet("Global Alarm Mode", MODE_OPTS.map { SheetOption(it.first, it.second) }, settings.mode, { v -> updateSettings(true) { it.copy(mode = v) } }) { settingsSheet = "" }
-            "lang" -> SunoOptionSheet("Default Language", LANG_OPTIONS.map { SheetOption(it.code, it.label) }, settings.defaultLang, { v -> stLang = v; updateSettings { it.copy(defaultLang = v) } }) { settingsSheet = "" }
-            "snooze" -> SunoOptionSheet("Default Snooze", SNOOZE_OPTS, settings.snoozeMin, { v -> updateSettings(true) { it.copy(snoozeMin = v) } }) { settingsSheet = "" }
-            "fade" -> SunoOptionSheet("Volume Fade-In", FADE_OPTS, settings.fadeInSec, { v -> updateSettings(true) { it.copy(fadeInSec = v) } }) { settingsSheet = "" }
-            "auto" -> SunoOptionSheet("Auto-Stop Ringing", AUTO_STOP_OPTS, settings.autoStopMin, { v -> updateSettings(true) { it.copy(autoStopMin = v) } }) { settingsSheet = "" }
-            "vol" -> SunoOptionSheet("Volume Buttons", VOL_KEY_OPTS, settings.volumeKeyAction, { v -> updateSettings { it.copy(volumeKeyAction = v) } }) { settingsSheet = "" }
+            "mode" -> SunoOptionSheet("Alarm mode", MODE_OPTS.map { SheetOption(it.first, it.second) }, settings.mode, { v -> updateSettings(true) { it.copy(mode = v) } }) { settingsSheet = "" }
+            "lang" -> SunoOptionSheet("Default language", LANG_OPTIONS.map { SheetOption(it.code, it.label) }, settings.defaultLang, { v -> stLang = v; updateSettings { it.copy(defaultLang = v) } }) { settingsSheet = "" }
+            "snooze" -> SunoOptionSheet("Snooze duration", SNOOZE_OPTS, settings.snoozeMin, { v -> updateSettings(true) { it.copy(snoozeMin = v) } }) { settingsSheet = "" }
+            "fade" -> SunoOptionSheet("Volume fade-in", FADE_OPTS, settings.fadeInSec, { v -> updateSettings(true) { it.copy(fadeInSec = v) } }) { settingsSheet = "" }
+            "auto" -> SunoOptionSheet("Auto-stop ringing", AUTO_STOP_OPTS, settings.autoStopMin, { v -> updateSettings(true) { it.copy(autoStopMin = v) } }) { settingsSheet = "" }
+            "vol" -> SunoOptionSheet("Volume buttons", VOL_KEY_OPTS, settings.volumeKeyAction, { v -> updateSettings { it.copy(volumeKeyAction = v) } }) { settingsSheet = "" }
         }
 
         if (showPresetDialog) {
@@ -845,13 +831,12 @@ private fun AlarmsTab(
 ) {
     val c = Suno.colors
     val scroll = rememberScrollState()
-    val isScrolled by remember { derivedStateOf { scroll.value > 8 } }
+    val isScrolled by remember { derivedStateOf { scroll.value > 12 } }
     val sorted = remember(alarms) { alarms.sortedBy { it.hour24 * 60 + it.minute } }
 
     val cal = remember(nowMs / 1000L) { Calendar.getInstance().apply { timeInMillis = nowMs } }
     val (hh, mm, ap) = TimeUtils.fmt12(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
-    val sec = cal.get(Calendar.SECOND).toString().padStart(2, '0')
-    val dateStr = remember(cal.get(Calendar.DAY_OF_YEAR)) {
+    val dateStr = remember(cal.get(Calendar.DAY_OF_YEAR), cal.get(Calendar.YEAR)) {
         SimpleDateFormat("EEEE, d MMM", Locale.getDefault()).format(Date(nowMs))
     }
 
@@ -870,24 +855,25 @@ private fun AlarmsTab(
     }
 
     Column(Modifier.fillMaxSize()) {
-        SunoTopHeader("Alarms", isScrolled = isScrolled) {
+        SunoTopHeader("Alarms", isScrolled = isScrolled, compact = true) {
             Row(
                 modifier = Modifier
-                    .height(36.dp)
-                    .tactileCard(shape = CircleShape, elevation = 3.dp)
+                    .height(34.dp)
+                    .clip(CircleShape)
+                    .background(c.well)
                     .clickable(onClick = onCycleMode)
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
-                Text(labelOfMode(settings.mode), color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
+                Text(labelOfMode(settings.mode), color = c.text, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
             }
             SunoIconCircle(
                 icon = if (c.isLight) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
                 contentDescription = "Theme",
-                size = 36.dp,
-                iconSize = 18.dp,
+                size = 34.dp,
+                iconSize = 17.dp,
                 onClick = onToggleTheme
             )
         }
@@ -898,115 +884,118 @@ private fun AlarmsTab(
                 .verticalScroll(scroll)
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(Modifier.height(6.dp))
-
-            // Open tactile hero clock card (no nested bordered box)
-            Box(
+            // Open live clock directly on the canvas (no card or border)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .tactileCard(shape = RoundedCornerShape(26.dp), elevation = 8.dp)
+                    .padding(top = 24.dp, bottom = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .size(width = 240.dp, height = 140.dp)
-                        .background(
-                            Brush.radialGradient(
-                                listOf(c.accent.copy(alpha = if (c.isLight) 0.08f else 0.14f), Color.Transparent)
-                            )
-                        )
-                )
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 14.dp, start = 20.dp, end = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "$hh:$mm",
+                        color = c.clock,
+                        fontSize = 70.sp,
+                        lineHeight = 70.sp,
+                        fontWeight = FontWeight.Light,
+                        letterSpacing = (-2.6).sp,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
+                    Text(
+                        text = ap,
+                        color = c.textSub,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Normal,
+                        modifier = Modifier.padding(bottom = 11.dp)
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(text = dateStr, color = c.textSub, fontSize = 14.sp)
+                Spacer(Modifier.height(8.dp))
+                if (nextPair != null) {
+                    val nt = TimeUtils.fmt12(nextPair.first.hour24, nextPair.first.minute)
+                    val title = nextPair.first.title.ifBlank { "Alarm" }
+                    Text(
+                        text = "Ring ${TimeUtils.formatCountdown(nextPair.second)} · ${nt.first}:${nt.second} ${nt.third}",
+                        color = c.accent,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (title.isNotEmpty()) {
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "$hh:$mm",
-                            color = c.clock,
-                            fontSize = 62.sp,
-                            lineHeight = 62.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-2.2).sp,
-                            style = TextStyle(fontFeatureSettings = "tnum")
-                        )
-                        Column(Modifier.padding(bottom = 8.dp)) {
-                            Text(sec, color = c.textMuted, fontSize = 14.sp, fontWeight = FontWeight.Medium, style = TextStyle(fontFeatureSettings = "tnum"))
-                            Text(ap, color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(dateStr, color = c.textSub, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(18.dp))
-                    SunoDivider(startIndent = 0.dp)
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = if (nextPair != null) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
-                                contentDescription = null,
-                                tint = if (nextPair != null) c.accent else c.textMuted,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            val lbl = if (nextPair != null) {
-                                val nt = TimeUtils.fmt12(nextPair.first.hour24, nextPair.first.minute)
-                                "${nt.first}:${nt.second} ${nt.third} · ${nextPair.first.title.ifBlank { "Alarm" }}"
-                            } else "No active alarm"
-                            Text(lbl, color = if (nextPair != null) c.text else c.textSub, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (nextPair != null) TimeUtils.formatCountdown(nextPair.second) else "All off",
-                            color = if (nextPair != null) c.accent else c.textMuted,
+                            text = title,
+                            color = c.textMuted,
                             fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            style = TextStyle(fontFeatureSettings = "tnum")
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                } else {
+                    Text(
+                        text = "All alarms are off",
+                        color = c.textMuted,
+                        fontSize = 13.5.sp
+                    )
                 }
             }
 
             if (perms.missingCritical) {
-                Spacer(Modifier.height(14.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(c.warnSoft)
-                        .border(0.8.dp, c.warn.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Rounded.WarningAmber, null, tint = c.warn, modifier = Modifier.size(20.dp))
-                    Text("Allow permissions so alarms ring on time", color = c.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    SunoSoftButton("Fix", tinted = true, compact = true, onClick = onFixPerms)
+                    Icon(Icons.Rounded.ErrorOutline, null, tint = c.warn, modifier = Modifier.size(20.dp))
+                    Text(
+                        text = "Allow permissions so alarms ring on time",
+                        color = c.text,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "Fix",
+                        color = c.warn,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onFixPerms)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
+                Spacer(Modifier.height(14.dp))
             }
-
-            SunoSectionHeader(if (sorted.size == 1) "1 Alarm" else "${sorted.size} Alarms")
 
             if (sorted.isEmpty()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .tactileCard(shape = RoundedCornerShape(22.dp), elevation = 3.dp)
-                        .padding(horizontal = 24.dp, vertical = 38.dp),
+                        .tactileCard(RoundedCornerShape(22.dp), elevation = 1.dp)
+                        .padding(horizontal = 24.dp, vertical = 40.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(Icons.Rounded.Alarm, null, tint = c.textMuted, modifier = Modifier.size(36.dp))
+                    Icon(Icons.Rounded.Alarm, null, tint = c.textMuted, modifier = Modifier.size(34.dp))
                     Spacer(Modifier.height(10.dp))
-                    Text("No alarms yet", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("No alarms", color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(4.dp))
-                    Text("Tap + to add a talking alarm or use the mic.", color = c.textSub, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    Text(
+                        text = "Tap + to add a talking alarm or use the mic.",
+                        color = c.textSub,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
+                    )
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1022,7 +1011,7 @@ private fun AlarmsTab(
                 }
             }
 
-            Spacer(Modifier.height(100.dp))
+            Spacer(Modifier.height(98.dp))
         }
     }
 }
@@ -1036,18 +1025,19 @@ private fun AlarmRowCard(
     onClick: () -> Unit
 ) {
     val c = Suno.colors
+    val on = alarm.enabled
     val (hh, mm, ap) = TimeUtils.fmt12(alarm.hour24, alarm.minute)
-    val inText = remember(alarm.enabled, alarm.hour24, alarm.minute, alarm.days, nowMs / 30_000L) {
-        if (!alarm.enabled) null
+    val inText = remember(on, alarm.hour24, alarm.minute, alarm.days, nowMs / 30_000L) {
+        if (!on) null
         else TimeUtils.nextTriggerMs(alarm.hour24, alarm.minute, alarm.days)
             .takeIf { it > 0L }?.let(TimeUtils::formatCountdown)
     }
     val meta = buildList {
         add(TimeUtils.repeatLabel(alarm.days))
-        add(if (alarm.useVoiceClip && alarm.hasVoiceClip) "My Voice" else toneName)
+        add(if (alarm.useVoiceClip && alarm.hasVoiceClip) "My voice" else toneName)
         if (alarm.dismissMode != "slide") add(labelOfDismiss(alarm.dismissMode))
         if (alarm.alarmMode != "default" && alarm.alarmMode != "normal") add(labelOfMode(alarm.alarmMode))
-    }.joinToString("  ·  ")
+    }.joinToString(" · ")
 
     val subMsg = when {
         alarm.useVoiceClip && alarm.hasVoiceClip -> "Personal voice clip"
@@ -1059,39 +1049,70 @@ private fun AlarmRowCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (alarm.enabled) 1f else 0.62f)
-            .tactileCard(shape = RoundedCornerShape(22.dp), elevation = if (alarm.enabled) 5.dp else 2.dp)
-            .clickable(remember { MutableInteractionSource() }, ripple(color = c.text.copy(alpha = 0.12f)), onClick = onClick)
+            .tactileCard(RoundedCornerShape(22.dp), elevation = if (on) 1.dp else 0.dp)
+            .clickable(remember { MutableInteractionSource() }, ripple(color = c.text.copy(alpha = 0.10f)), onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = "$hh:$mm",
-                    color = c.text,
-                    fontSize = 36.sp,
-                    lineHeight = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-1.2).sp,
+                    color = if (on) c.text else c.textSub,
+                    fontSize = 38.sp,
+                    lineHeight = 38.sp,
+                    fontWeight = if (on) FontWeight.Normal else FontWeight.Light,
+                    letterSpacing = (-1.3).sp,
                     style = TextStyle(fontFeatureSettings = "tnum")
                 )
-                Text(ap, color = c.accent, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+                Text(
+                    text = ap,
+                    color = if (on) c.textSub else c.textMuted,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(bottom = 5.dp)
+                )
                 if (inText != null) {
-                    Text(inText, color = c.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp, bottom = 5.dp), maxLines = 1)
+                    Text(
+                        text = inText,
+                        color = c.textMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 6.dp, bottom = 5.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text(alarm.title.ifBlank { "Alarm" }, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = alarm.title.ifBlank { "Alarm" },
+                color = if (on) c.text else c.textSub,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             if (subMsg.isNotEmpty()) {
                 Spacer(Modifier.height(1.dp))
-                Text(subMsg, color = c.textSub, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = subMsg,
+                    color = if (on) c.textSub else c.textMuted,
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Spacer(Modifier.height(6.dp))
-            Text(meta, color = c.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = meta,
+                color = c.textMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Spacer(Modifier.width(12.dp))
-        SunoSwitch(checked = alarm.enabled, onCheckedChange = { onToggle() })
+        SunoSwitch(checked = on, onCheckedChange = { onToggle() })
     }
 }
 
@@ -1128,7 +1149,8 @@ private fun VoiceStudioTab(
 ) {
     val c = Suno.colors
     val scroll = rememberScrollState()
-    val isScrolled by remember { derivedStateOf { scroll.value > 8 } }
+    val isScrolled by remember { derivedStateOf { scroll.value > 10 } }
+    val hdrAlpha by remember { derivedStateOf { ((scroll.value - 45f) / 55f).coerceIn(0f, 1f) } }
 
     val presets = remember(customPresets, lang) {
         customPresets.map { PresetRowItem(it.id, it.title, it.message, it.hour24, it.minute, it.days, true) } +
@@ -1137,77 +1159,103 @@ private fun VoiceStudioTab(
     val clips = remember(alarms) { alarms.filter { it.hasVoiceClip } }
 
     Column(Modifier.fillMaxSize()) {
-        SunoTopHeader("Voice Studio", isScrolled = isScrolled)
+        SunoTopHeader("Voice", isScrolled = isScrolled, compact = true, titleAlpha = hdrAlpha)
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(scroll)
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(Modifier.height(6.dp))
-            SunoGroup(elevation = 5.dp) {
-                Column(Modifier.padding(14.dp)) {
-                    SunoSegmented(
-                        options = LANG_OPTIONS.map { it.code to it.label },
-                        selected = lang,
-                        onSelect = onLangChange
+            SunoLargeTitle("Voice", scroll.value)
+
+            SunoSegmented(
+                options = LANG_OPTIONS.map { it.code to it.label },
+                selected = lang,
+                onSelect = onLangChange
+            )
+            Spacer(Modifier.height(14.dp))
+
+            SunoTextField(
+                value = message,
+                onValueChange = onMsgChange,
+                placeholder = "Type a message to preview or tap mic...",
+                singleLine = false,
+                minLines = 3,
+                maxChars = 260,
+                containerColor = c.surface,
+                trailing = {
+                    SunoIconCircle(Icons.Rounded.Mic, "Speak", size = 34.dp, iconSize = 18.dp, onClick = onDictate)
+                }
+            )
+            Spacer(Modifier.height(12.dp))
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SunoSoftButton(
+                    text = if (playingKey == "studio_tts") "Stop" else "Preview",
+                    icon = if (playingKey == "studio_tts") Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                    onClick = onPreviewStudio,
+                    modifier = Modifier.weight(1f)
+                )
+                SunoPrimaryButton(
+                    text = "Set alarm",
+                    onClick = onSetFromStudio,
+                    height = 48.dp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            SunoSectionHeader("Voice tuning")
+            SunoGroup(elevation = 1.dp) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    SunoSlider(
+                        label = "Speed",
+                        valueText = String.format(Locale.US, "%.2fx", rate),
+                        value = rate,
+                        valueRange = 0.6f..1.4f,
+                        onValueChange = { onRateChange((it * 20).roundToInt() / 20f) },
+                        steps = 15
                     )
-                    Spacer(Modifier.height(12.dp))
-                    SunoTextField(
-                        value = message,
-                        onValueChange = onMsgChange,
-                        placeholder = "Type message to preview or tap mic...",
-                        singleLine = false,
-                        minLines = 3,
-                        maxChars = 260,
-                        trailing = {
-                            SunoIconCircle(Icons.Rounded.Mic, "Speak", size = 36.dp, iconSize = 18.dp, onClick = onDictate)
-                        }
+                }
+                SunoDivider()
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    SunoSlider(
+                        label = "Pitch",
+                        valueText = String.format(Locale.US, "%.2f", pitch),
+                        value = pitch,
+                        valueRange = 0.7f..1.35f,
+                        onValueChange = { onPitchChange((it * 20).roundToInt() / 20f) },
+                        steps = 12
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        SunoSlider("Speed", String.format(Locale.US, "%.2fx", rate), rate, 0.6f..1.4f, { onRateChange((it * 20).roundToInt() / 20f) }, Modifier.weight(1f), steps = 15)
-                        SunoSlider("Pitch", String.format(Locale.US, "%.2f", pitch), pitch, 0.7f..1.35f, { onPitchChange((it * 20).roundToInt() / 20f) }, Modifier.weight(1f), steps = 12)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SunoSoftButton(
-                            text = if (playingKey == "studio_tts") "Stop" else "Preview",
-                            icon = if (playingKey == "studio_tts") Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
-                            onClick = onPreviewStudio,
-                            modifier = Modifier.weight(1f)
-                        )
-                        SunoPrimaryButton("Set Alarm", onClick = onSetFromStudio, height = 48.dp, modifier = Modifier.weight(1f))
-                    }
                 }
                 SunoDivider()
                 SunoRow(
-                    title = "Speak Current Time",
+                    title = "Speak current time",
                     subtitle = "Announce time before message",
                     trailingContent = { SunoSwitch(speakTime, onSpeakTimeChange) }
                 )
             }
 
-            SunoSectionHeader("Voice Routines", actionLabel = "+ New", onAction = onNewPreset)
-            SunoGroup {
+            SunoSectionHeader("Voice routines", actionLabel = "New", onAction = onNewPreset)
+            SunoGroup(elevation = 1.dp) {
                 presets.forEachIndexed { idx, p ->
                     val t = TimeUtils.fmt12(p.hour24, p.minute)
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         SunoIconCircle(
                             icon = if (playingKey == "pr_${p.id}") Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
                             contentDescription = "Play",
-                            size = 38.dp,
+                            size = 36.dp,
                             iconSize = 18.dp,
                             active = playingKey == "pr_${p.id}",
                             onClick = { onPlayPreset(p) }
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(p.title, color = c.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${t.first}:${t.second} ${t.third} · ${p.text}", color = c.textSub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(p.title, color = c.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(1.dp))
+                            Text("${t.first}:${t.second} ${t.third} · ${p.text}", color = c.textSub, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Spacer(Modifier.width(8.dp))
                         SunoSoftButton("Use", tinted = true, compact = true, onClick = { onUsePreset(p) })
@@ -1219,73 +1267,78 @@ private fun VoiceStudioTab(
                             )
                         }
                     }
-                    if (idx < presets.lastIndex) SunoDivider(startIndent = 64.dp)
+                    if (idx < presets.lastIndex) SunoDivider(startIndent = 62.dp)
                 }
             }
 
-            SunoSectionHeader("Personal Voice Clips", actionLabel = "Record", onAction = onRecordNew)
-            SunoGroup {
+            SunoSectionHeader("Personal voice clips", actionLabel = "Record", onAction = onRecordNew)
+            SunoGroup(elevation = 1.dp) {
                 if (clips.isEmpty()) {
-                    SunoRow("No voice clips yet", subtitle = "Tap Record to create an alarm in your voice")
+                    SunoRow(title = "No voice clips yet", subtitle = "Tap Record to create an alarm in your voice")
                 } else {
                     clips.forEachIndexed { idx, a ->
                         val t = TimeUtils.fmt12(a.hour24, a.minute)
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable { onEditAlarm(a) }.padding(horizontal = 14.dp, vertical = 11.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(remember { MutableInteractionSource() }, ripple(color = c.text.copy(alpha = 0.10f))) { onEditAlarm(a) }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             SunoIconCircle(
                                 icon = if (playingKey == "vc_${a.id}") Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
                                 contentDescription = "Play",
-                                size = 38.dp,
+                                size = 36.dp,
                                 iconSize = 18.dp,
                                 active = playingKey == "vc_${a.id}",
                                 onClick = { onPlayClip(a.id) }
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(a.title.ifBlank { "Voice Alarm" }, color = c.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${t.first}:${t.second} ${t.third} · ${if (a.useVoiceClip) "Active" else "Saved"}", color = c.textSub, fontSize = 12.sp)
+                                Text(a.title.ifBlank { "Voice alarm" }, color = c.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(1.dp))
+                                Text("${t.first}:${t.second} ${t.third} · ${if (a.useVoiceClip) "Active" else "Saved"}", color = c.textSub, fontSize = 12.5.sp)
                             }
                             Icon(
                                 Icons.Rounded.DeleteOutline, "Delete", tint = c.textMuted,
                                 modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onDeleteClip(a.id) }.padding(6.dp)
                             )
                         }
-                        if (idx < clips.lastIndex) SunoDivider(startIndent = 64.dp)
+                        if (idx < clips.lastIndex) SunoDivider(startIndent = 62.dp)
                     }
                 }
             }
 
-            SunoSectionHeader("Custom Audio", actionLabel = "+ Import", onAction = onImportAudio)
-            SunoGroup {
+            SunoSectionHeader("Custom audio", actionLabel = "Import", onAction = onImportAudio)
+            SunoGroup(elevation = 1.dp) {
                 if (customAudios.isEmpty()) {
-                    SunoRow("No custom audio yet", subtitle = "Import MP3, M4A, OGG or WAV from your phone")
+                    SunoRow(title = "No custom audio yet", subtitle = "Import MP3, M4A, OGG or WAV from your phone")
                 } else {
                     customAudios.forEachIndexed { idx, ca ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             SunoIconCircle(
                                 icon = if (playingKey == "ca_${ca.id}") Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
                                 contentDescription = "Play",
-                                size = 38.dp,
+                                size = 36.dp,
                                 iconSize = 18.dp,
                                 active = playingKey == "ca_${ca.id}",
                                 onClick = { onPlayAudio(ca.id) }
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(ca.name, color = c.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(ca.ext.uppercase(Locale.ROOT), color = c.textSub, fontSize = 12.sp)
+                                Text(ca.name, color = c.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(1.dp))
+                                Text(ca.ext.uppercase(Locale.ROOT), color = c.textSub, fontSize = 12.5.sp)
                             }
                             Icon(
                                 Icons.Rounded.DeleteOutline, "Delete", tint = c.textMuted,
                                 modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onDeleteAudio(ca.id) }.padding(6.dp)
                             )
                         }
-                        if (idx < customAudios.lastIndex) SunoDivider(startIndent = 64.dp)
+                        if (idx < customAudios.lastIndex) SunoDivider(startIndent = 62.dp)
                     }
                 }
             }
@@ -1308,84 +1361,89 @@ private fun SettingsTab(
 ) {
     val c = Suno.colors
     val scroll = rememberScrollState()
-    val isScrolled by remember { derivedStateOf { scroll.value > 8 } }
+    val isScrolled by remember { derivedStateOf { scroll.value > 10 } }
+    val hdrAlpha by remember { derivedStateOf { ((scroll.value - 45f) / 55f).coerceIn(0f, 1f) } }
 
     Column(Modifier.fillMaxSize()) {
-        SunoTopHeader("Settings", isScrolled = isScrolled)
+        SunoTopHeader("Settings", isScrolled = isScrolled, compact = true, titleAlpha = hdrAlpha)
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(scroll)
                 .padding(horizontal = 16.dp)
         ) {
-            SunoSectionHeader("Finish", Modifier.padding(top = 8.dp))
+            SunoLargeTitle("Settings", scroll.value)
+
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ThemeSwatchCard("Dark", "Obsidian finish", selected = settings.theme != "ceramic", dark = true, modifier = Modifier.weight(1f)) { onSetTheme("dark") }
-                ThemeSwatchCard("Ceramic", "Warm matte finish", selected = settings.theme == "ceramic", dark = false, modifier = Modifier.weight(1f)) { onSetTheme("ceramic") }
+                ThemeSwatchCard("Dark", "Pure black", selected = settings.theme != "ceramic", dark = true, modifier = Modifier.weight(1f)) { onSetTheme("dark") }
+                ThemeSwatchCard("Ceramic", "Warm light", selected = settings.theme == "ceramic", dark = false, modifier = Modifier.weight(1f)) { onSetTheme("ceramic") }
             }
 
-            SunoSectionHeader("Defaults")
-            SunoGroup {
-                SunoRow("Alarm Mode", trailingText = labelOfMode(settings.mode), showChevron = true) { onOpenSheet("mode") }
+            SunoSectionHeader("Alarm defaults")
+            SunoGroup(elevation = 1.dp) {
+                SunoRow(title = "Alarm mode", trailingText = labelOfMode(settings.mode), showChevron = true, onClick = { onOpenSheet("mode") })
                 SunoDivider()
-                SunoRow("Default Language", trailingText = langOf(settings.defaultLang).label, showChevron = true) { onOpenSheet("lang") }
+                SunoRow(title = "Default language", trailingText = langOf(settings.defaultLang).label, showChevron = true, onClick = { onOpenSheet("lang") })
                 SunoDivider()
-                SunoRow("Snooze Duration", trailingText = "${settings.snoozeMin} min", showChevron = true) { onOpenSheet("snooze") }
+                SunoRow(title = "Snooze duration", trailingText = "${settings.snoozeMin} min", showChevron = true, onClick = { onOpenSheet("snooze") })
                 SunoDivider()
-                SunoRow("Volume Fade-In", trailingText = if (settings.fadeInSec == 0) "Off" else "${settings.fadeInSec} sec", showChevron = true) { onOpenSheet("fade") }
+                SunoRow(title = "Volume fade-in", trailingText = if (settings.fadeInSec == 0) "Off" else "${settings.fadeInSec} sec", showChevron = true, onClick = { onOpenSheet("fade") })
                 SunoDivider()
-                SunoRow("Auto-Stop Ringing", trailingText = "${settings.autoStopMin} min", showChevron = true) { onOpenSheet("auto") }
+                SunoRow(title = "Auto-stop ringing", trailingText = "${settings.autoStopMin} min", showChevron = true, onClick = { onOpenSheet("auto") })
                 SunoDivider()
-                SunoRow("Volume Buttons", trailingText = labelOfVolKey(settings.volumeKeyAction), showChevron = true) { onOpenSheet("vol") }
+                SunoRow(title = "Volume buttons", trailingText = labelOfVolKey(settings.volumeKeyAction), showChevron = true, onClick = { onOpenSheet("vol") })
             }
 
             SunoSectionHeader("Permissions", actionLabel = "Refresh", onAction = onRefreshPerms)
-            SunoGroup {
+            SunoGroup(elevation = 1.dp) {
                 val rows = listOf(
                     Triple("notifications", "Notifications", "Show active alarms") to perms.notifications,
-                    Triple("exactAlarm", "Exact Alarms", "Ring at the exact minute") to perms.exactAlarm,
-                    Triple("fullScreen", "Lock Screen Display", "Show alarm over locked phone") to perms.fullScreenIntent,
-                    Triple("battery", "Battery Unrestricted", "Prevent background stops") to perms.batteryUnrestricted,
+                    Triple("exactAlarm", "Exact alarms", "Ring at the exact minute") to perms.exactAlarm,
+                    Triple("fullScreen", "Lock screen display", "Show alarm over locked phone") to perms.fullScreenIntent,
+                    Triple("battery", "Battery unrestricted", "Prevent background stops") to perms.batteryUnrestricted,
                     Triple("microphone", "Microphone", "Voice recording and commands") to perms.microphone
                 )
                 rows.forEachIndexed { idx, (info, ok) ->
                     SunoRow(
                         title = info.second,
                         subtitle = info.third,
-                        leadingIcon = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                        leadingIcon = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
                         leadingTint = if (ok) c.ok else c.warn,
-                        leadingBg = if (ok) c.okSoft else c.warnSoft,
+                        leadingBg = Color.Transparent,
                         trailingContent = {
-                            if (ok) SunoBadge("Ready", tint = c.ok, bg = c.okSoft)
+                            if (ok) SunoBadge("Ready", tint = c.ok, bg = Color.Transparent)
                             else SunoSoftButton("Allow", tinted = true, compact = true, onClick = { onPermAction(info.first) })
                         }
                     )
-                    if (idx < rows.lastIndex) SunoDivider(startIndent = 65.dp)
+                    if (idx < rows.lastIndex) SunoDivider(startIndent = 51.dp)
                 }
             }
 
-            SunoSectionHeader("Voice & Privacy")
-            SunoGroup {
+            SunoSectionHeader("Voice & privacy")
+            SunoGroup(elevation = 1.dp) {
                 SunoRow(
-                    title = "Offline Voice Data",
+                    title = "Offline voice data",
                     subtitle = "Download Hindi or Gujarati TTS voices",
                     leadingIcon = Icons.Rounded.RecordVoiceOver,
+                    leadingTint = c.textSub,
+                    leadingBg = Color.Transparent,
                     showChevron = true,
                     onClick = { onPermAction("tts") }
                 )
-                SunoDivider(startIndent = 65.dp)
+                SunoDivider(startIndent = 51.dp)
                 SunoRow(
-                    title = "Privacy Policy",
+                    title = "Privacy policy",
                     leadingIcon = Icons.Rounded.PrivacyTip,
+                    leadingTint = c.textSub,
+                    leadingBg = Color.Transparent,
                     showChevron = true,
                     onClick = onOpenPrivacy
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(22.dp))
             SunoPrimaryButton(
-                text = "Test Alarm Screen Now",
-                icon = Icons.Rounded.NotificationsActive,
+                text = "Test alarm screen",
                 onClick = onTestAlarm,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -1405,46 +1463,60 @@ private fun ThemeSwatchCard(
 ) {
     val c = Suno.colors
     val shape = RoundedCornerShape(20.dp)
+    val outerBg = if (dark) Color(0xFF000000) else Color(0xFFF4F3EF)
+    val cardBg = if (dark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
+    val barColor = if (dark) Color(0xFFFFFFFF) else Color(0xFF111113)
+    val dotColor = if (dark) Color(0xFF2F80FF) else Color(0xFF1A6BFF)
+
     Column(
         modifier = modifier
-            .tactileCard(shape = shape, elevation = if (selected) 6.dp else 3.dp)
-            .border(if (selected) 1.6.dp else 0.dp, if (selected) c.accent else Color.Transparent, shape)
+            .tactileCard(shape = shape, elevation = 1.dp)
+            .then(if (selected) Modifier.border(1.8.dp, c.accent, shape) else Modifier)
             .clickable(onClick = onClick)
             .padding(12.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .height(60.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(
-                    Brush.linearGradient(
-                        if (dark) listOf(Color(0xFF1C212C), Color(0xFF0C0E12))
-                        else listOf(Color(0xFFFFFFFF), Color(0xFFE6E0D5))
-                    )
-                )
-                .border(0.7.dp, if (dark) Color(0x22FFFFFF) else Color(0x18000000), RoundedCornerShape(12.dp))
-                .padding(10.dp)
+                .background(outerBg)
+                .padding(8.dp)
         ) {
             Box(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth(0.45f)
-                    .height(7.dp)
-                    .clip(CircleShape)
-                    .background(if (dark) Color(0xFFFFC163) else Color(0xFF151820))
-            )
-            Box(
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(if (dark) Color(0xFFFF6B2B) else Color(0xFFE5530E))
-            )
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(cardBg)
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(Modifier.width(34.dp).height(5.dp).clip(CircleShape).background(barColor))
+                    Box(Modifier.size(width = 16.dp, height = 10.dp).clip(CircleShape).background(dotColor))
+                }
+            }
         }
         Spacer(Modifier.height(10.dp))
-        Text(title, color = c.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
-        Text(subtitle, color = c.textSub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(title, color = c.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                Text(subtitle, color = c.textSub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (selected) {
+                Icon(Icons.Rounded.CheckCircle, null, tint = c.accent, modifier = Modifier.size(19.dp))
+            }
+        }
     }
 }
 
@@ -1462,15 +1534,16 @@ private fun NewPresetDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .tactileCard(shape = RoundedCornerShape(24.dp), elevation = 16.dp)
-                .padding(20.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(if (c.isLight) Color.White else Color(0xFF1C1C1E))
+                .padding(22.dp)
         ) {
-            Text("Save Voice Preset", color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Save voice preset", color = c.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(14.dp))
             SunoTextField(title, { title = it }, "Preset title", maxChars = 40)
             Spacer(Modifier.height(10.dp))
             SunoTextField(msg, { msg = it }, "Message to speak...", singleLine = false, minLines = 3, maxChars = 220)
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SunoSoftButton("Cancel", onClick = onDismiss, modifier = Modifier.weight(1f))
                 SunoPrimaryButton(
