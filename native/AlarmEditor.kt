@@ -1,5 +1,5 @@
 package com.nbproject.sunoalarm
-
+import androidx.compose.ui.text.style.TextAlign
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
